@@ -1,0 +1,1956 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Oficina de agentes</title>
+<link rel="icon" href="data:,">
+<!-- Fuentes pixel desde jsDelivr (paquetes @fontsource con versión fija y huella sha384). -->
+<link rel="stylesheet" crossorigin="anonymous" href="https://cdn.jsdelivr.net/npm/@fontsource/press-start-2p@5.3.0/index.css"
+  integrity="sha384-xzJcPSIZLXpQ+X9/7vKLUy1lIvK2cUy+o0GpeXu5MElVrj+iAVghXUdA11O8vZWl">
+<link rel="stylesheet" crossorigin="anonymous" href="https://cdn.jsdelivr.net/npm/@fontsource/vt323@5.3.0/index.css"
+  integrity="sha384-9EibFJeDtqi9JvZ5uMEQWVjIqo1DeOg4odEOvhi7bHR9DPRX6jOrvWURwFyylF2k">
+<style>
+:root {
+  --fondo: #0b1020; --panel: #101a2c; --panel2: #0c1424; --borde: #2f8f7a; --borde2: #3d5a80;
+  --tinta: #dfe8f2; --tenue: #8796ab; --verde: #7dffa0; --cian: #5ff3ff; --azul-barra: #2c5fa8;
+  --TRABAJANDO: #6bff8a; --REUNION: #ffd84a; --ESPERANDO: #ff4d5e; --REPORTANDO: #5ad1ff; --INACTIVO: #9aa3b5; --ERROR: #ff8a2e;
+  --pixel: "Press Start 2P", "Courier New", monospace;
+  --vt: "VT323", "Consolas", monospace;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--fondo); color: var(--tinta); font: 20px/1.15 var(--vt); }
+#escena { position: fixed; inset: 0; }
+#escena canvas { display: block; image-rendering: pixelated; outline: none; }
+.caja { background: var(--panel); border: 3px solid var(--borde2); box-shadow: 4px 4px 0 #000; }
+button { font: 9px var(--pixel); color: var(--tinta); background: #1c2b45; border: 2px solid #4b6a99; padding: 7px 9px; cursor: pointer; box-shadow: 2px 2px 0 #000; }
+button:hover { background: #26406a; }
+button:active { transform: translate(2px, 2px); box-shadow: none; }
+button:disabled { opacity: 0.4; cursor: default; transform: none; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--cian); outline-offset: 2px; }
+
+/* Placas sobre los agentes (CSS2DRenderer) */
+/* El ancla mide 0×0: la placa queda apoyada sobre la cabeza en vez de centrada en ella. */
+.ancla { width: 0; height: 0; pointer-events: none; }
+.placa { position: absolute; left: 0; bottom: 0; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 3px; pointer-events: none; }
+.placa .nom { font: 7px/1.5 var(--pixel); color: var(--verde); background: #0d1826; border: 2px solid var(--borde); padding: 3px 5px; text-align: center; white-space: nowrap; }
+.placa .rol { display: block; color: #9fe8c4; font-size: 6px; }
+.placa .est { position: relative; font: 7px var(--pixel); background: #0d1826; border: 2px solid currentColor; padding: 3px 5px; white-space: nowrap; }
+/* Esquinas rojas alrededor de la etiqueta de quien espera aprobación */
+.placa .est.ESPERANDO::before { content: ""; position: absolute; inset: -7px; --c: var(--ESPERANDO);
+  background:
+    linear-gradient(var(--c), var(--c)) top left / 10px 3px no-repeat, linear-gradient(var(--c), var(--c)) top left / 3px 10px no-repeat,
+    linear-gradient(var(--c), var(--c)) top right / 10px 3px no-repeat, linear-gradient(var(--c), var(--c)) top right / 3px 10px no-repeat,
+    linear-gradient(var(--c), var(--c)) bottom left / 10px 3px no-repeat, linear-gradient(var(--c), var(--c)) bottom left / 3px 10px no-repeat,
+    linear-gradient(var(--c), var(--c)) bottom right / 10px 3px no-repeat, linear-gradient(var(--c), var(--c)) bottom right / 3px 10px no-repeat;
+  animation: parpadeo 0.8s steps(2) infinite; }
+@keyframes parpadeo { 50% { opacity: 0; } }
+/* Con muchos agentes, los que trabajan normal esconden su placa (se ve al pasar el puntero o al seleccionarlos). */
+.ancla.oculta > .placa { display: none; }
+.globo { font: 18px/1 var(--vt); color: #10202a; background: #f4f7fb; border: 3px solid #10202a; padding: 6px 9px; max-width: 220px; white-space: normal; box-shadow: 3px 3px 0 #000; pointer-events: none; }
+.globo::after { content: ""; position: absolute; left: 22px; bottom: -11px; border: 8px solid transparent; border-top-color: #10202a; }
+.cartel { font: 8px/1.6 var(--pixel); color: #dfe8f2; background: #202a3a; border: 2px solid #6d7d96; padding: 4px 7px; text-align: center; pointer-events: none; }
+
+/* Cabecera */
+#cabecera { position: fixed; left: 14px; top: 12px; z-index: 3; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; pointer-events: none; }
+#cabecera h1 { margin: 0; font: 12px var(--pixel); color: var(--verde); text-shadow: 2px 2px 0 #000; }
+.insignia { font: 8px var(--pixel); padding: 5px 7px; border: 2px solid var(--borde); background: #0d1826; }
+.insignia.sim { border-color: var(--REUNION); color: var(--REUNION); }
+.insignia.vivo { border-color: var(--TRABAJANDO); color: var(--TRABAJANDO); }
+.insignia.error { border-color: var(--ESPERANDO); color: var(--ESPERANDO); }
+#volver { pointer-events: auto; color: var(--tinta); text-decoration: none; }
+#volver:hover { border-color: var(--cian); color: var(--cian); }
+#pausa { color: var(--REUNION); animation: parpadeo 1s steps(2) infinite; }
+
+/* Ventana de diálogo retro */
+#dialogo { position: fixed; left: 14px; top: 52px; z-index: 4; width: 350px; display: flex; flex-direction: column; }
+#dialogo .barra { display: flex; align-items: center; gap: 6px; padding: 5px 6px 5px 9px; background: linear-gradient(#3a72c4, var(--azul-barra)); border-bottom: 3px solid #1b3c6e; cursor: move; user-select: none; }
+#dialogo .barra span { flex: 1; font: 8px var(--pixel); color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#dialogo .barra button { width: 22px; height: 20px; padding: 0; font: 10px var(--pixel); background: #c9d3e0; color: #10202a; border: 2px solid #fff; border-right-color: #56657a; border-bottom-color: #56657a; box-shadow: none; }
+#chat { height: 140px; overflow-y: auto; padding: 8px 10px; background: var(--panel2); font: 20px/1.1 var(--vt); }
+#dialogo.grande #chat { height: 360px; }
+#dialogo.minimizado #chat, #dialogo.minimizado form { display: none; }
+#chat p { margin: 0 0 6px; color: var(--verde); }
+#chat b { color: var(--cian); font-weight: normal; }
+#chat .yo b { color: #ffd84a; }
+#chat .cursor::after { content: "█"; animation: parpadeo 0.7s steps(2) infinite; }
+#dialogo form { display: flex; gap: 6px; padding: 7px; background: #0a1120; border-top: 2px solid #1d2c45; }
+#dialogo input { flex: 1; min-width: 0; font: 20px var(--vt); color: var(--verde); background: #050a14; border: 2px solid #3d5a80; padding: 2px 7px; }
+#dialogo input::placeholder { color: #4d6a7d; }
+
+/* Tablero de control */
+#tablero { position: fixed; right: 14px; bottom: 14px; z-index: 3; min-width: 300px; padding: 12px 14px; }
+#tablero h2, .titulo-px { margin: 0 0 10px; font: 10px var(--pixel); color: var(--tinta); border-bottom: 2px solid var(--borde2); padding-bottom: 8px; }
+#tablero dl { display: grid; grid-template-columns: 1fr auto; gap: 7px 14px; margin: 0; font: 8px/1.3 var(--pixel); }
+#tablero dt { color: var(--tinta); } #tablero dd { margin: 0; text-align: right; color: var(--cian); }
+#tablero dd.OPERATIVO { color: var(--TRABAJANDO); } #tablero dd.DEGRADADO { color: var(--REUNION); } #tablero dd.CAIDO { color: var(--ESPERANDO); }
+
+/* Registro de eventos */
+#registro { position: fixed; left: 14px; bottom: 14px; z-index: 3; width: 430px; }
+#registro .titulo-px { display: flex; justify-content: space-between; align-items: center; margin: 0; padding: 9px 10px; border: 0; cursor: pointer; }
+#eventos { list-style: none; margin: 0; padding: 4px 10px 8px; max-height: 190px; overflow-y: auto; border-top: 2px solid var(--borde2); }
+#eventos li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #b9c6d6; }
+#eventos time { color: var(--tenue); }
+#registro.cerrado #eventos { display: none; }
+
+/* Ficha del agente */
+#ficha { position: fixed; right: 14px; top: 52px; z-index: 5; width: 340px; max-height: calc(100vh - 250px); display: flex; flex-direction: column; }
+#ficha .cab { display: flex; justify-content: space-between; gap: 8px; padding: 12px 12px 8px; }
+#ficha h2 { margin: 0; font: 10px/1.5 var(--pixel); color: var(--verde); }
+#ficha .sub { color: var(--tenue); }
+#ficha .cuerpo { overflow-y: auto; padding: 0 12px 12px; }
+#ficha dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; margin: 6px 0 10px; }
+#ficha dt { color: var(--tenue); } #ficha dd { margin: 0; }
+.barra-px { display: flex; gap: 2px; height: 14px; padding: 2px; border: 2px solid #4b6a99; background: #050a14; margin: 4px 0 10px; }
+.barra-px i { flex: 1; background: #16233a; } .barra-px i.on { background: var(--TRABAJANDO); }
+.acciones { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+#f-mensajes { list-style: none; margin: 0; padding: 0; } #f-mensajes li { margin-bottom: 5px; color: #b9c6d6; }
+#f-mensajes b { color: var(--cian); font-weight: normal; }
+.cerrar { width: 26px; height: 24px; padding: 0; font-size: 10px; flex: none; }
+
+/* Cola de aprobaciones */
+#cola { position: fixed; left: 50%; top: 50%; z-index: 7; width: 520px; max-width: calc(100vw - 30px); transform: translate(-50%, -50%); padding: 14px; }
+#cola ul { list-style: none; margin: 0; padding: 0; max-height: 50vh; overflow-y: auto; }
+#cola li { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 2px dashed #22324d; }
+#cola li span b { color: var(--verde); font-weight: normal; }
+
+#tip { position: fixed; left: 0; top: 0; z-index: 8; max-width: 300px; padding: 8px 10px; pointer-events: none; font-size: 19px; }
+#tip b { color: var(--verde); font-weight: normal; }
+#ayuda { position: fixed; left: 50%; bottom: 14px; z-index: 2; transform: translateX(-50%); font: 7px/1.8 var(--pixel); color: var(--tenue); text-shadow: 1px 1px 0 #000; pointer-events: none; text-align: center; }
+#debug { position: fixed; right: 14px; top: 14px; z-index: 6; font: 16px var(--vt); color: var(--REUNION); }
+#aviso { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; padding: 40px; text-align: center; background: var(--fondo); font: 10px/2 var(--pixel); color: var(--tinta); }
+@media (max-width: 1100px) { #dialogo { width: 320px; } #registro { width: 330px; } #ayuda { display: none; } }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+  },
+  "integrity": {
+    "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.core.js": "sha384-drH6BueSlcvoXCwAqWkNJvXwu2Ax3mnGOmZnIXaomedIw+uXSP9Bf/XIUINgLUW+",
+    "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js": "sha384-T/E3B9AvPtLn5PKD7aTSFqizQcA4kHDfU0lub7u0fvM4w9BMGcSb3yI7r5LqMAMn",
+    "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/postprocessing/EffectComposer.js": "sha384-9Rdp95mYHRj8gGxPz4TqkDaCUh8rd67b7V5slkjz7GA9uNXtykhptQdEPPOocbUn",
+    "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/postprocessing/MaskPass.js": "sha384-5MFlCMNYgjI2KQDXH12DjwyKtWiXRsrFMMGKIP3pCQemWtt1INLwPKwZDF0TEKG9",
+    "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/postprocessing/OutputPass.js": "sha384-3IFYrRLOw90S3gt5Xi3JVTJrETpklthjLSmnmeyqxQmh1knUIaGPwbRsk35kgNoW",
+    "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/postprocessing/Pass.js": "sha384-927X5fcqlqKPsXZV1w3tv5BZx797OXX3D/TDJk0FHwJd12z58B5aqS77g5LZoprI",
+    "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/postprocessing/RenderPixelatedPass.js": "sha384-ka1a16KX2hdwH0xvbR5M73s4o1lBkbaTxtuskxLp7Cy9J8NrD2USYoayV25BfhHK",
+    "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/postprocessing/ShaderPass.js": "sha384-0DjIyth2/18aCmCo4x7GEOqSJTu3uNx5ptRg+rlkZ7zs9MlNfUXVEhbUuzVzglaG",
+    "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/renderers/CSS2DRenderer.js": "sha384-sicuTcKHR+f+SfOkVkM/a5EZq0oBKqaZhIxhweXKWUtjBhdBfsP6VGFlaszbuAI4",
+    "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/shaders/CopyShader.js": "sha384-Hxod3deUgRexb42wOr+7J8ySu/QNr1oXlCfY9bivrSKBseng+R34eirHq/Rvvxee",
+    "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/shaders/OutputShader.js": "sha384-7B5u2okAR4bArb4emcYnTiZPFpV3wPNvV3ZY9xre0xp3cNKs2TeaYiOyMDa/bDAi"
+  }
+}
+</script>
+</head>
+<body>
+<div id="escena"></div>
+
+<div id="cabecera">
+  <a id="volver" class="insignia" href="/" hidden>&lt; MONI-D</a>
+  <h1>OFICINA DE AGENTES</h1>
+  <span id="fuente" class="insignia">CONECTANDO…</span>
+  <span id="pausa" class="insignia" hidden>PAUSA</span>
+</div>
+
+<section id="dialogo" class="caja" aria-label="Conversación">
+  <div class="barra"><span id="d-titulo">Conversación</span>
+    <button id="d-min" type="button" aria-label="Minimizar">_</button>
+    <button id="d-max" type="button" aria-label="Agrandar">□</button>
+    <button id="d-cerrar" type="button" aria-label="Cerrar">X</button>
+  </div>
+  <div id="chat" aria-live="polite"></div>
+  <form id="chat-form" autocomplete="off">
+    <input id="chat-input" placeholder="Escribe al agente seleccionado…" aria-label="Mensaje">
+    <button type="submit" aria-label="Enviar">➤</button>
+  </form>
+</section>
+
+<aside id="ficha" class="caja" hidden aria-label="Ficha del agente">
+  <div class="cab"><div><h2 id="f-nombre"></h2><div class="sub" id="f-rol"></div></div>
+    <button id="f-cerrar" class="cerrar" type="button" aria-label="Cerrar ficha">X</button></div>
+  <div class="cuerpo">
+    <dl>
+      <dt>Estado</dt><dd id="f-estado"></dd>
+      <dt>En estado</dt><dd id="f-tiempo"></dd>
+      <dt id="f-l-tarea">Tarea</dt><dd id="f-tarea"></dd>
+      <dt id="f-l-proyecto">Proyecto</dt><dd id="f-proyecto"></dd>
+    </dl>
+    <div class="sub" id="f-l-progreso">Progreso</div>
+    <div class="barra-px" id="f-progreso"></div>
+    <div class="sub" id="f-nota" hidden>Solo lectura: los datos vienen de Moni-D.</div>
+    <div class="acciones" id="f-acciones">
+      <button id="f-aprobar" type="button">APROBAR</button>
+      <button id="f-rechazar" type="button">RECHAZAR</button>
+      <button id="f-reunion" type="button">ENVIAR A REUNIÓN</button>
+    </div>
+    <div class="titulo-px">ÚLTIMOS MENSAJES</div>
+    <ul id="f-mensajes"></ul>
+  </div>
+</aside>
+
+<section id="cola" class="caja" hidden aria-label="Cola de aprobaciones">
+  <div class="titulo-px" style="display:flex;justify-content:space-between;align-items:center"><span id="c-titulo">COLA DE APROBACIONES</span>
+    <button id="c-cerrar" class="cerrar" type="button" aria-label="Cerrar cola">X</button></div>
+  <ul id="c-lista"></ul>
+</section>
+
+<section id="tablero" class="caja" aria-label="Tablero de control">
+  <h2>TABLERO DE CONTROL</h2>
+  <dl>
+    <dt>AGENTES ACTIVOS:</dt><dd id="t-activos">–</dd>
+    <dt>PROYECTOS:</dt><dd id="t-proyectos">–</dd>
+    <dt>TAREAS EN COLA:</dt><dd id="t-cola">–</dd>
+    <dt>ESPERANDO APROB.:</dt><dd id="t-esperando">–</dd>
+    <dt>ESTADO:</dt><dd id="t-estado">–</dd>
+  </dl>
+</section>
+
+<section id="registro" class="caja" aria-label="Registro de eventos">
+  <div class="titulo-px" id="r-titulo" role="button" tabindex="0" aria-expanded="true">REGISTRO DE EVENTOS <span id="r-flecha">▾</span></div>
+  <ol id="eventos"></ol>
+</section>
+
+<div id="tip" class="caja" hidden></div>
+<div id="ayuda">ESPACIO PAUSA · 1-9 AGENTE · ESC CERRAR · RUEDA ZOOM · ARRASTRAR PARA MOVER</div>
+<div id="debug" hidden></div>
+<div id="aviso" hidden></div>
+
+<script>
+  setTimeout(function () {
+    if (!window.__oficinaLista) {
+      var a = document.getElementById('aviso');
+      a.textContent = 'NO SE PUDO CARGAR THREE.JS DESDE CDN.JSDELIVR.NET. REVISE LA CONEXIÓN O LA CONSOLA (F12).';
+      a.hidden = false;
+    }
+  }, 12000);
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPixelatedPass } from 'three/addons/postprocessing/RenderPixelatedPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+
+window.__oficinaLista = true;
+
+// =====================================================================
+// CONFIG
+// =====================================================================
+const CONFIG = {
+  pixelSize: 3,                 // tamaño del píxel del efecto (2 = más detalle, 4 = más retro)
+  // 'auto': usa Moni-D si su API responde (como la vista Vigilante) y, si no, la simulación.
+  fuente: 'auto',               // 'auto' | 'moni-d' | 'mock' | 'websocket' | 'http'
+  moniD: {
+    api: null,                  // null = mismo equipo que esta página, puerto 4000
+    intervaloMs: 15000,         // cada cuánto se consulta (no bajarlo: el pool de la BD es chico)
+    diasMetricas: 30,
+    latenciaWarnMs: 150,        // sobre esto el servicio queda en ADVERTENCIA
+    recuperadoSeg: 40           // cuánto rato pasa "reportando" donde el director tras recuperarse
+  },
+  wsUrl: '',                    // p. ej. wss://orquestador/eventos
+  httpUrl: '',                  // p. ej. https://orquestador/api/oficina  (GET estado, POST /acciones, POST /mensajes)
+  intervaloHttpMs: 5000,
+  intervaloMockMs: 1500,
+  velocidadCaminar: 2.4,        // casillas por segundo, constante
+  velocidadTextoMs: 22,         // milisegundos por carácter en la ventana de diálogo
+  grilla: { ancho: 30, largo: 22 },
+  // Agentes: tipo = banco de frases y tareas; puesto = id de cubículo, 'pizarra' o 'ceo'.
+  agentes: [
+    { id: 'ceo', nombre: 'CEO Javier', rol: 'Director general', tipo: 'ceo', ropa: '#22252e', pantalon: '#17191f', piel: '#c68642', pelo: '#111111', puesto: 'ceo', traje: true },
+    { id: 'nano', nombre: 'Nano Banana', rol: 'Desarrollador', tipo: 'dev', ropa: '#3fae5a', pantalon: '#2b3445', piel: '#f1c27d', pelo: '#3b2414', puesto: 'cub1' },
+    { id: 'pm', nombre: 'Agente de Proyectos', rol: 'PM', tipo: 'pm', ropa: '#8d939c', pantalon: '#3a3f4a', piel: '#e0ac69', pelo: '#2a1b10', puesto: 'cub2' },
+    { id: 'mkt', nombre: 'Agente de Marketing', rol: 'Marketing', tipo: 'mkt', ropa: '#8b5a2b', pantalon: '#2b2f38', piel: '#8d5524', pelo: '#1a1a1a', puesto: 'pizarra' },
+    { id: 'qa', nombre: 'Agente de QA', rol: 'Calidad', tipo: 'qa', ropa: '#3d6fd1', pantalon: '#2b3445', piel: '#f1c27d', pelo: '#c9a26b', puesto: 'cub3' },
+    { id: 'datos', nombre: 'Agente de Datos', rol: 'Analista de datos', tipo: 'datos', ropa: '#7a4fc0', pantalon: '#262b35', piel: '#e0ac69', pelo: '#6b4423', puesto: 'cub4' },
+    { id: 'soporte', nombre: 'Agente de Soporte', rol: 'Soporte', tipo: 'soporte', ropa: '#d9a521', pantalon: '#30343d', piel: '#c68642', pelo: '#111111', puesto: 'cub5' },
+    { id: 'integ', nombre: 'Agente de Integraciones', rol: 'Integraciones', tipo: 'integ', ropa: '#2fb5c9', pantalon: '#2b3445', piel: '#f1c27d', pelo: '#4a2c17', puesto: 'cub6' }
+  ],
+  // Cubículos del open space: (x, z) = esquina trasera izquierda en casillas; 1 a 3 monitores.
+  cubiculos: [
+    { id: 'cub1', x: 13, z: 12, monitores: 3 }, { id: 'cub2', x: 18, z: 12, monitores: 2 }, { id: 'cub3', x: 23, z: 12, monitores: 2 },
+    { id: 'cub4', x: 13, z: 17, monitores: 3 }, { id: 'cub5', x: 18, z: 17, monitores: 1 }, { id: 'cub6', x: 23, z: 17, monitores: 2 }
+  ],
+  estados: {
+    TRABAJANDO: { texto: 'TRABAJANDO', color: '#6bff8a' },
+    REUNION: { texto: 'REUNIÓN', color: '#ffd84a' },
+    ESPERANDO: { texto: 'ESPERANDO APROBACIÓN', color: '#ff4d5e' },
+    REPORTANDO: { texto: 'REPORTANDO', color: '#5ad1ff' },
+    INACTIVO: { texto: 'INACTIVO', color: '#9aa3b5' },
+    ERROR: { texto: 'ERROR', color: '#ff8a2e' }
+  },
+  colores: {
+    fondo: '#0b1020', base: '#222a3a', junta: '#8a8170', piso: '#cdbfa2', piso2: '#c4b697', alfombra: '#3f53a0', alfombra2: '#3a4c94',
+    pasillo: '#5470a8', pasillo2: '#4f69a0', salaPiso: '#b9b4a8', salaPiso2: '#b1ac9f', muro: '#a9c9bd', muroTope: '#6f9a8b',
+    mampara: '#7cc0b0', mamparaTope: '#4f9b89', escritorio: '#d27a3a', patas: '#7a4320', madera: '#8b4f2a', madera2: '#6b3a1e',
+    silla: '#2b3445', monitor: '#161b24', torre: '#3b4250', archivador: '#8d96a3', manilla: '#4d5562', rack: '#20242c',
+    pizarra: '#eef2f4', marco: '#8f9aa6', maceta: '#a0522d', hoja: '#3f8f4a', cafetera: '#3f4652', placa: '#c9a64a'
+  }
+};
+const qs = new URLSearchParams(location.search);
+if (qs.has('pixel')) CONFIG.pixelSize = Math.max(1, Math.min(8, Number(qs.get('pixel')) || CONFIG.pixelSize));
+if (qs.has('ws')) { CONFIG.fuente = 'websocket'; CONFIG.wsUrl = qs.get('ws'); }
+if (qs.has('http')) { CONFIG.fuente = 'http'; CONFIG.httpUrl = qs.get('http'); }
+if (qs.has('fuente')) CONFIG.fuente = qs.get('fuente');            // ?fuente=mock fuerza la simulación
+if (qs.has('api')) CONFIG.moniD.api = qs.get('api');                // ?api=http://otro-equipo:4000
+// ?agentes=20 suma agentes de prueba para medir rendimiento (comparten puestos).
+if (qs.has('agentes')) {
+  const extra = Math.max(0, Math.min(40, Number(qs.get('agentes')) || 0) - CONFIG.agentes.length);
+  const ropas = ['#c0392b', '#16a085', '#8e44ad', '#2c3e50', '#d35400', '#27ae60', '#2980b9', '#f39c12'];
+  const tipos = ['dev', 'qa', 'datos', 'soporte', 'integ', 'pm'];
+  for (let i = 0; i < extra; i++) {
+    CONFIG.agentes.push({ id: `extra${i + 1}`, nombre: `Agente ${i + 9}`, rol: 'Apoyo', tipo: tipos[i % tipos.length], ropa: ropas[i % ropas.length],
+      pantalon: '#2b3445', piel: ['#f1c27d', '#c68642', '#e0ac69', '#8d5524'][i % 4], pelo: '#2a1b10', puesto: CONFIG.cubiculos[i % 6].id });
+  }
+}
+const DEBUG = qs.has('debug');
+const REDUCIR = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const ESTADOS = Object.keys(CONFIG.estados);
+for (const k of ESTADOS) document.documentElement.style.setProperty(`--${k}`, CONFIG.estados[k].color);
+
+// ---------- utilidades ----------
+const $ = (id) => document.getElementById(id);
+const azar = (a, b) => a + Math.random() * (b - a);
+const elegir = (l) => l[Math.floor(Math.random() * l.length)];
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmtHora = new Intl.DateTimeFormat('es-CL', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+const hora = (ts) => fmtHora.format(new Date(ts));
+function duracion(seg) {
+  seg = Math.max(0, Math.round(seg));
+  if (seg < 60) return `${seg} s`;
+  const m = Math.floor(seg / 60);
+  return m < 60 ? `${m} min ${seg % 60} s` : `${Math.floor(m / 60)} h ${m % 60} min`;
+}
+// Acepta estados con o sin tilde y con los nombres largos ("ESPERANDO APROBACIÓN").
+function normalizarEstado(s) {
+  const t = String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().trim();
+  if (t.startsWith('ESPERANDO')) return 'ESPERANDO';
+  if (t.startsWith('REUNION')) return 'REUNION';
+  return ESTADOS.includes(t) ? t : 'INACTIVO';
+}
+
+// =====================================================================
+// DATOS: modelo, simulador y capa adaptadora
+// Agente: { id, nombre, rol, estado, tarea, progreso, proyecto?, mensajes: [{ de, a, texto, ts }], ts }
+// =====================================================================
+const bus = new EventTarget();
+const emitir = (tipo, detalle) => bus.dispatchEvent(new CustomEvent(tipo, { detail: detalle }));
+const modelo = { agentes: new Map(), mensajes: [], eventos: [], proyectos: 0, tareasEnCola: 0, ultimoDato: 0 };
+let pausado = false;
+let fuente = null;
+
+function registrarEvento(agente, texto, ts = Date.now()) {
+  modelo.eventos.unshift({ ts, agente, texto });
+  if (modelo.eventos.length > 200) modelo.eventos.length = 200;
+  emitir('evento');
+}
+function registrarMensaje(m) {
+  const msj = { de: m.de, a: m.a, texto: String(m.texto), ts: m.ts || Date.now() };
+  modelo.mensajes.push(msj);
+  if (modelo.mensajes.length > 500) modelo.mensajes.shift();
+  for (const id of [msj.de, msj.a]) {
+    const ag = modelo.agentes.get(id);
+    if (ag) { ag.mensajes.push(msj); if (ag.mensajes.length > 50) ag.mensajes.shift(); }
+  }
+  emitir('mensaje', msj);
+}
+// Incorpora el estado que entrega la fuente. Solo los cambios de estado generan evento.
+function aplicarEstado({ agentes = [], proyectos, tareasEnCola }, { parcial = false } = {}) {
+  const ahora = Date.now();
+  const vistos = new Set();
+  for (const d of agentes) {
+    if (d?.id == null) continue;
+    vistos.add(d.id);
+    const estado = normalizarEstado(d.estado);
+    let ag = modelo.agentes.get(d.id);
+    if (!ag) {
+      ag = { id: d.id, nombre: d.nombre || String(d.id), rol: d.rol || 'Agente', estado, tarea: d.tarea || '', proyecto: d.proyecto || '',
+        progreso: Number(d.progreso) || 0, mensajes: [], ts: d.ts || ahora, desde: ahora,
+        apariencia: d.apariencia || null };          // colores, tipo y puesto opcionales que entrega la fuente
+      modelo.agentes.set(d.id, ag);
+      (d.mensajes || []).forEach(registrarMensaje);
+      emitir('agente-nuevo', ag);
+      continue;
+    }
+    if (ag.estado !== estado) {
+      const de = ag.estado;
+      ag.estado = estado;
+      ag.desde = ahora;
+      registrarEvento(ag.id, `${CONFIG.estados[de].texto} → ${CONFIG.estados[estado].texto}`);
+      emitir('estado', { ag, de });
+    }
+    Object.assign(ag, { nombre: d.nombre ?? ag.nombre, rol: d.rol ?? ag.rol, tarea: d.tarea ?? ag.tarea, proyecto: d.proyecto ?? ag.proyecto,
+      progreso: d.progreso != null ? Number(d.progreso) : ag.progreso, ts: d.ts || ahora });
+  }
+  if (!parcial) for (const id of [...modelo.agentes.keys()]) if (!vistos.has(id)) { modelo.agentes.delete(id); emitir('agente-fuera', id); }
+  if (proyectos != null) modelo.proyectos = proyectos;
+  if (tareasEnCola != null) modelo.tareasEnCola = tareasEnCola;
+  modelo.ultimoDato = ahora;
+}
+
+// ---------- banco de tareas y frases por rol (para el simulador) ----------
+const ROLES = {
+  ceo: { tareas: ['Revisar aprobaciones', 'Plan trimestral', 'Presupuesto 2027'],
+    reunion: ['¿Qué necesitan de mí para cerrar esto?', 'Prioricemos lo que impacta al cliente.', 'Quiero ver esto terminado este sprint.'],
+    respuesta: ['Lo reviso y te confirmo hoy.', 'De acuerdo. Mantenme al tanto.', 'Prioridad alta: avísame si hay bloqueos.'] },
+  dev: { tareas: ['Módulo de facturación', 'API de pacientes', 'Refactor del login', 'Corregir bug #482', 'Migración de la base'],
+    reunion: ['Del lado técnico vamos al {progreso} %.', 'Necesito definir el contrato de la API.', 'El refactor ya pasó las pruebas unitarias.'],
+    error: ['¡Se cayó el build de {tarea}!', 'Falla la migración: hay un conflicto de esquema.'],
+    respuesta: ['Entendido. Lo sumo a {tarea} y te aviso.', 'Lo reviso en el código ahora mismo.', 'Va. Abro una rama para eso.'] },
+  pm: { tareas: ['Planificación del sprint 14', 'Cronograma del Q1', 'Informe de avance', 'Matriz de riesgos'],
+    reunion: ['Revisemos el cronograma del sprint.', 'Tenemos {cola} tareas en cola, ojo con la carga.', '¿Quién toma lo de {proyecto}?'],
+    error: ['El tablero de tareas no sincroniza.'],
+    respuesta: ['Anotado en el plan del sprint.', 'Lo agrego al cronograma de {proyecto}.', 'Lo hablo con el equipo y te confirmo.'] },
+  mkt: { tareas: ['Campaña de lanzamiento', 'Newsletter de diciembre', 'Brief para redes', 'Estudio de mercado'],
+    reunion: ['La campaña sale el lunes.', 'El público objetivo respondió bien al piloto.', 'Necesito capturas del producto.'],
+    error: ['Se rechazó la pieza en la plataforma de anuncios.'],
+    respuesta: ['¡Buena idea! Lo pongo en la pizarra.', 'Lo incluyo en {tarea}.', 'Preparo un borrador y te lo muestro.'] },
+  qa: { tareas: ['Pruebas de regresión', 'Casos de prueba del portal', 'Validar build 2.3', 'Pruebas de carga'],
+    reunion: ['Encontré 3 bugs en la última build.', 'La regresión va al {progreso} %.', 'Necesito un ambiente de pruebas estable.'],
+    error: ['La suite de pruebas falla al iniciar.'],
+    respuesta: ['Agrego un caso de prueba para eso.', 'Lo valido en la próxima build.', 'Reproduzco el error y te cuento.'] },
+  datos: { tareas: ['Dashboard de ventas', 'Limpieza del dataset', 'Modelo de demanda', 'Reporte semanal'],
+    reunion: ['Los números de la semana subieron un 12 %.', 'El modelo de demanda ya converge.', 'Faltan datos de dos sucursales.'],
+    error: ['El pipeline falló al cargar los datos.'],
+    respuesta: ['Lo cruzo con los datos de la semana.', 'Te armo un gráfico con eso.', 'Agrego esa consulta al reporte.'] },
+  soporte: { tareas: ['Tickets de nivel 2', 'Base de conocimiento', 'Atención de incidente', 'Encuesta de satisfacción'],
+    reunion: ['Hay 5 tickets abiertos de clientes.', 'El cliente pide una respuesta hoy.', 'Bajamos el tiempo de respuesta.'],
+    error: ['No responde el sistema de tickets.'],
+    respuesta: ['Abro un ticket y lo sigo.', 'Le respondo al cliente con eso.', 'Lo documento en la base de conocimiento.'] },
+  integ: { tareas: ['Conector HL7', 'Webhook de pagos', 'Migración de colas', 'API de terceros'],
+    reunion: ['El conector quedó listo en QA.', 'El proveedor cambió el formato del mensaje.', 'Las colas ya no se atascan.'],
+    error: ['El canal de integración quedó detenido.'],
+    respuesta: ['Lo pruebo contra el ambiente de QA.', 'Reviso el mapeo del mensaje.', 'Configuro el canal y te aviso.'] }
+};
+const PROYECTOS = ['Portal Clientes', 'App Móvil', 'Data Lake', 'Lanzamiento Q1'];
+const rellenar = (t, ctx) => t.replace(/\{(\w+)\}/g, (_, k) => ctx[k] ?? '');
+
+// ---------- simulador (mock) ----------
+function crearMock() {
+  const sims = new Map();
+  let cola = 9, reunion = null;
+  const ceo = CONFIG.agentes.find((a) => a.tipo === 'ceo');
+  const ahora = () => Date.now();
+  const banco = (s) => ROLES[s.def.tipo] || ROLES.dev;
+  const nuevaTarea = (s) => { s.tarea = elegir(banco(s).tareas); s.proyecto = elegir(PROYECTOS); s.progreso = 0; cola = Math.max(0, cola - 1); };
+  const decir = (de, a, texto, retrasoMs = 0) => {
+    const s = sims.get(de);
+    const ctx = { tarea: s?.tarea, progreso: Math.round(s?.progreso ?? 0), proyecto: s?.proyecto, cola, nombre: CONFIG.agentes.find((x) => x.id === a)?.nombre.split(' ')[0] };
+    setTimeout(() => onMensaje?.({ de, a, texto: rellenar(texto, ctx), ts: Date.now() }), retrasoMs);
+  };
+  const pasar = (s, estado, segs = 0) => { s.estado = estado; s.hasta = ahora() + segs * 1000; };
+  let onMensaje = null, onDatos = null;
+
+  for (const def of CONFIG.agentes) {
+    const s = { def, estado: 'TRABAJANDO', hasta: 0, tarea: '', proyecto: '', progreso: 0 };
+    nuevaTarea(s);
+    s.progreso = def.tipo === 'ceo' ? 0 : azar(5, 70);
+    sims.set(def.id, s);
+  }
+  // Un poco de variedad desde el comienzo.
+  const lista = [...sims.values()].filter((s) => s.def.tipo !== 'ceo');
+  if (lista[2]) { lista[2].progreso = 100; pasar(lista[2], 'ESPERANDO'); lista[2].aprobarEn = ahora() + 25000; }
+  if (lista[4]) pasar(lista[4], 'INACTIVO', 12);
+
+  function terminar(s) {
+    if (Math.random() < 0.35) pasar(s, 'INACTIVO', azar(10, 20)); else { nuevaTarea(s); pasar(s, 'TRABAJANDO'); }
+  }
+  function iniciarReunion() {
+    const libres = [...sims.values()].filter((s) => s.estado === 'TRABAJANDO' && s.def.tipo !== 'ceo');
+    if (libres.length < 2) return;
+    const n = Math.min(libres.length, 2 + Math.floor(Math.random() * 2));
+    const grupo = libres.sort(() => Math.random() - 0.5).slice(0, n);
+    if (Math.random() < 0.25 && sims.get(ceo.id).estado === 'TRABAJANDO') grupo.push(sims.get(ceo.id));
+    const dur = azar(18, 30);
+    reunion = { ids: grupo.map((s) => s.def.id), hasta: ahora() + dur * 1000, proxima: ahora() + 6000 };
+    for (const s of grupo) pasar(s, 'REUNION', dur);
+  }
+  function paso() {
+    const t = ahora();
+    for (const s of sims.values()) {
+      const tipo = s.def.tipo, id = s.def.id;
+      if (tipo === 'ceo') { if (s.estado === 'REUNION' && t > s.hasta) pasar(s, 'TRABAJANDO'); continue; }
+      switch (s.estado) {
+        case 'TRABAJANDO':
+          s.progreso = Math.min(100, s.progreso + azar(1.5, 5));
+          if (Math.random() < 0.004 && banco(s).error) { pasar(s, 'ERROR', azar(9, 16)); decir(id, ceo.id, elegir(banco(s).error)); break; }
+          if (s.progreso >= 100) {
+            if (Math.random() < 0.6) { pasar(s, 'ESPERANDO'); s.aprobarEn = t + azar(18, 32) * 1000; decir(id, ceo.id, 'Terminé {tarea}. Queda esperando su aprobación.'); }
+            else {
+              pasar(s, 'REPORTANDO', 16);
+              decir(id, ceo.id, 'Director, le traigo el informe de {tarea} para {proyecto}.', 5000);
+              decir(ceo.id, id, elegir(['Bien. ¿Hubo algún riesgo?', 'Perfecto. ¿Qué sigue?', 'Bien hecho. ¿Algún bloqueo?']), 8500);
+              decir(id, ceo.id, elegir(['Ninguno, todo según el plan.', 'Solo depende de QA para cerrar.', 'Sigo con la siguiente tarea de la cola.']), 12000);
+            }
+          }
+          break;
+        case 'ESPERANDO':
+          if (t > s.aprobarEn) { decir(ceo.id, id, 'Aprobado, {nombre}. Buen trabajo.'); terminar(s); }
+          break;
+        case 'REPORTANDO': case 'INACTIVO':
+          if (t > s.hasta) { if (s.estado === 'INACTIVO') { nuevaTarea(s); pasar(s, 'TRABAJANDO'); } else terminar(s); }
+          break;
+        case 'ERROR':
+          if (t > s.hasta) { pasar(s, 'TRABAJANDO'); decir(id, ceo.id, 'Ya está resuelto, sigo con {tarea}.'); }
+          break;
+        case 'REUNION':
+          if (t > s.hasta) pasar(s, 'TRABAJANDO');
+          break;
+      }
+    }
+    if (reunion) {
+      if (t > reunion.hasta) reunion = null;
+      else if (t > reunion.proxima) {
+        const de = elegir(reunion.ids), a = elegir(reunion.ids.filter((x) => x !== de));
+        if (a) decir(de, a, elegir(banco(sims.get(de)).reunion));
+        reunion.proxima = t + azar(4000, 7000);
+      }
+    } else if (Math.random() < 0.035) iniciarReunion();
+    if (Math.random() < 0.08) cola = Math.min(25, cola + 1);
+  }
+  function publicar() {
+    onDatos?.({
+      agentes: [...sims.values()].map((s) => ({ id: s.def.id, nombre: s.def.nombre, rol: s.def.rol, estado: s.estado, tarea: s.tarea,
+        proyecto: s.proyecto, progreso: Math.round(s.progreso), ts: Date.now() })),
+      proyectos: new Set([...sims.values()].map((s) => s.proyecto)).size,
+      tareasEnCola: cola
+    });
+  }
+  return {
+    tipo: 'mock', etiqueta: 'SIMULACIÓN',
+    async fetchEstado() { let r; const prev = onDatos; onDatos = (d) => { r = d; }; publicar(); onDatos = prev; return r; },
+    iniciar(cb) {
+      onDatos = cb.onDatos; onMensaje = cb.onMensaje;
+      publicar();
+      setInterval(() => { if (!pausado) { paso(); publicar(); } }, CONFIG.intervaloMockMs);
+    },
+    accion(id, accion) {
+      const s = sims.get(id);
+      if (!s) return;
+      if (accion === 'aprobar' && s.estado === 'ESPERANDO') { decir(ceo.id, id, 'Aprobado, {nombre}. Buen trabajo.'); terminar(s); }
+      else if (accion === 'rechazar' && s.estado === 'ESPERANDO') {
+        decir(ceo.id, id, 'Rechazado: falta documentar las pruebas. Corrígelo, por favor.');
+        s.progreso = 60; pasar(s, 'TRABAJANDO');
+      } else if (accion === 'reunion' && s.def.tipo !== 'ceo') {
+        const dur = azar(15, 25);
+        pasar(s, 'REUNION', dur);
+        if (reunion) reunion.ids.push(id); else reunion = { ids: [id], hasta: ahora() + dur * 1000, proxima: ahora() + 5000 };
+      }
+      else if (accion.startsWith('forzar:')) {          // solo para probar desde la consola: oficina.fuente.accion(id, 'forzar:ERROR')
+        const est = normalizarEstado(accion.slice(7));
+        pasar(s, est, 20);
+        if (est === 'ESPERANDO') s.aprobarEn = ahora() + 30000;
+        if (est === 'REUNION') { if (reunion) reunion.ids.push(id); else reunion = { ids: [id], hasta: ahora() + 20000, proxima: ahora() + 3000 }; }
+      }
+      publicar();
+    },
+    enviarMensaje(id, texto) {
+      const s = sims.get(id);
+      if (!s) return;
+      decir(id, 'usuario', elegir(banco(s).respuesta), azar(900, 1800));
+    }
+  };
+}
+
+// ---------- adaptadores para datos reales ----------
+// WebSocket: recibe { tipo: 'estado', agentes, proyectos, tareasEnCola } (completo o parcial: true),
+// { tipo: 'agente', agente } o { tipo: 'mensaje', mensaje: { de, a, texto, ts } }.
+// Envía { tipo: 'accion', id, accion } y { tipo: 'mensaje', a, texto }.
+function abrirWebSocket(url, cb) {
+  let ws, intento = 0;
+  const abrir = () => {
+    ws = new WebSocket(url);
+    ws.onopen = () => { intento = 0; cb.onConexion?.(true); };
+    ws.onmessage = (ev) => {
+      try {
+        const d = JSON.parse(ev.data);
+        if (d.tipo === 'mensaje') cb.onMensaje(d.mensaje);
+        else if (d.tipo === 'agente') cb.onDatos({ agentes: [d.agente] }, { parcial: true });
+        else cb.onDatos(d, { parcial: d.parcial === true });
+      } catch (e) { console.warn('Mensaje inválido del orquestador:', e.message); }
+    };
+    ws.onclose = () => { cb.onConexion?.(false); setTimeout(abrir, Math.min(30000, 1000 * 2 ** intento++)); };
+  };
+  abrir();
+  return { enviar: (obj) => ws?.readyState === 1 && ws.send(JSON.stringify(obj)) };
+}
+function crearFuenteWebSocket(url) {
+  let canal;
+  const f = { tipo: 'websocket', etiqueta: 'EN VIVO · WS', error: null,
+    async fetchEstado() { return { agentes: [...modelo.agentes.values()] }; },
+    iniciar(cb) { canal = abrirWebSocket(url, { ...cb, onConexion: (ok) => { f.error = ok ? null : 'WS DESCONECTADO'; } }); },
+    accion(id, accion) { canal?.enviar({ tipo: 'accion', id, accion }); },
+    enviarMensaje(id, texto) { canal?.enviar({ tipo: 'mensaje', a: id, texto }); } };
+  return f;
+}
+function crearFuenteHttp(url) {
+  const f = { tipo: 'http', etiqueta: 'EN VIVO · HTTP', error: null,
+    async fetchEstado() { const r = await fetch(url); if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); },
+    iniciar(cb) {
+      let vistos = 0;
+      const ciclo = async () => {
+        try {
+          const d = await f.fetchEstado();
+          f.error = null;
+          cb.onDatos(d);
+          (d.mensajes || []).slice(vistos).forEach(cb.onMensaje);     // mensajes nuevos desde la última consulta
+          vistos = (d.mensajes || []).length;
+        } catch (e) { f.error = 'SIN RESPUESTA'; console.warn(e.message); }
+        setTimeout(ciclo, CONFIG.intervaloHttpMs);
+      };
+      ciclo();
+    },
+    accion(id, accion) { fetch(`${url}/acciones`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, accion }) }); },
+    enviarMensaje(id, texto) { fetch(`${url}/mensajes`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ a: id, texto }) }); } };
+  return f;
+}
+// Capa adaptadora: lo único que hay que tocar para cambiar el origen de los datos.
+async function fetchEstado() { return fuente.fetchEstado(); }
+function conectarWebSocket(url) { return abrirWebSocket(url, { onDatos: aplicarEstado, onMensaje: registrarMensaje }); }
+async function elegirFuente() {
+  if (CONFIG.fuente === 'websocket' && CONFIG.wsUrl) return crearFuenteWebSocket(CONFIG.wsUrl);
+  if (CONFIG.fuente === 'http' && CONFIG.httpUrl) return crearFuenteHttp(CONFIG.httpUrl);
+  if (CONFIG.fuente === 'mock') return crearMock();
+  const moni = crearFuenteMoniD();
+  if (CONFIG.fuente === 'moni-d') return moni;
+  try { await moni.probar(); return moni; } catch { return crearMock(); }
+}
+
+
+// ---------- adaptador Moni-D: cada servicio monitoreado es un empleado de la oficina ----------
+// Solo lectura. Usa la misma API que el dashboard y que la vista Vigilante:
+//   OK → TRABAJANDO (OPERATIVO) · latencia alta o fallo reciente → ESPERANDO (ADVERTENCIA)
+//   FAILURE → ERROR (CAÍDO) · recién recuperado → REPORTANDO (va donde el director a contarlo)
+//   pausado o sin pruebas recientes → INACTIVO (PAUSADO). El director es el propio Moni-D.
+function crearFuenteMoniD() {
+  const api = CONFIG.moniD.api || `${location.protocol === 'https:' ? 'https:' : 'http:'}//${location.hostname || 'localhost'}:4000`;
+  const DIRECTOR = 'monid';
+  const ROPA_AREA = ['#3d6fd1', '#8b5a2b', '#7a4fc0', '#2fb5c9', '#d9a521', '#8d939c', '#c0392b', '#16a085', '#5b7c3a', '#b5651d'];
+  const PIELES = ['#f1c27d', '#c68642', '#e0ac69', '#8d5524'], PELOS = ['#2a1b10', '#111111', '#6b4423', '#c9a26b', '#3b2414'];
+  const cache = new Map();            // id del nodo -> { lastCheckAt, checks (del más antiguo al más nuevo) }
+  const statusPrevio = new Map();     // id del nodo -> lastStatus del ciclo anterior
+  const estadoPrevio = new Map();     // id del agente -> estado del ciclo anterior
+  const recuperadoHasta = new Map();  // id del nodo -> hasta cuándo se muestra REPORTANDO
+  const ultimo = new Map();           // id del agente -> último agente armado (para responder en el chat)
+  let metricas = new Map(), metricasEn = 0, incidentes = [], incidentesEn = 0, salud = null, primera = true, onMensaje = null;
+  const num = (v, d = 0) => new Intl.NumberFormat('es-CL', { maximumFractionDigits: d }).format(v);
+  const hace = (ts) => (ts ? duracion((Date.now() - ts) / 1000) : 'sin dato');
+  const decir = (de, a, texto, ms = 0) => setTimeout(() => onMensaje?.({ de, a, texto, ts: Date.now() }), ms);
+
+  async function get(ruta, ms = 8000) {
+    const c = new AbortController();
+    const t = setTimeout(() => c.abort(), ms);
+    try {
+      const r = await fetch(api + ruta, { signal: c.signal });
+      // /api/health responde 503 a propósito cuando el monitoreo está atrasado: su cuerpo igual sirve.
+      if (!r.ok && !(ruta.startsWith('/api/health') && r.status === 503)) throw new Error(`${ruta}: HTTP ${r.status}`);
+      return await r.json();
+    } finally { clearTimeout(t); }
+  }
+  async function enParalelo(items, n, fn) {
+    const cola = [...items];
+    await Promise.all(Array.from({ length: Math.min(n, cola.length) }, async () => { while (cola.length) await fn(cola.shift()); }));
+  }
+
+  function aAgente(n, areas) {
+    const checks = cache.get(n.id)?.checks || [];
+    const ult = checks[checks.length - 1];
+    const falla = [...checks].reverse().find((k) => k.status !== 'SUCCESS');
+    const ts = n.lastCheckAt ? Date.parse(n.lastCheckAt) : 0;
+    const sinDatos = !n.lastCheckAt || Date.now() - ts > Math.max(900, n.checkIntervalSec * 3) * 1000;
+    const recientes = checks.slice(-3, -1).filter((k) => k.status !== 'SUCCESS').length;
+    const lat = ult && ult.status === 'SUCCESS' ? Number(ult.latency_ms) : null;
+    // Recuperación vista en vivo: pasó de FAILURE a SUCCESS entre dos consultas.
+    if (!primera && statusPrevio.get(n.id) === 'FAILURE' && n.lastStatus === 'SUCCESS') recuperadoHasta.set(n.id, Date.now() + CONFIG.moniD.recuperadoSeg * 1000);
+    statusPrevio.set(n.id, n.lastStatus);
+    let estado = 'TRABAJANDO';
+    if (!n.enabled || sinDatos) estado = 'INACTIVO';
+    else if (n.lastStatus === 'FAILURE') estado = 'ERROR';
+    else if ((recuperadoHasta.get(n.id) || 0) > Date.now()) estado = 'REPORTANDO';
+    else if ((lat != null && lat > CONFIG.moniD.latenciaWarnMs) || recientes > 0) estado = 'ESPERANDO';
+    const h = Number(n.id) * 7;
+    const area = n.area || 'SIN ÁREA';
+    return {
+      id: `n${n.id}`, nombre: n.name, rol: [n.area, n.groupName].filter(Boolean).join(' · ') || 'Servicio', estado,
+      tarea: `${n.host}:${n.port}`, proyecto: area, progreso: metricas.get(n.id)?.uptimePct ?? 100, ts,
+      apariencia: { tipo: 'servicio', ropa: ROPA_AREA[areas.indexOf(area) % ROPA_AREA.length], pantalon: '#2b3445', piel: PIELES[h % 4], pelo: PELOS[h % 5] },
+      detalle: { latencia: lat, error: falla?.error || null, fallaTs: falla ? Date.parse(falla.checked_at) : 0, pausado: !n.enabled, sinDatos, nodo: n.id }
+    };
+  }
+  function director(servicios) {
+    const ok = servicios.filter((a) => a.estado === 'TRABAJANDO' || a.estado === 'REPORTANDO').length;
+    const est = !salud || salud.monitoring === 'unreachable' || salud.db !== 'ok' ? 'ERROR' : salud.monitoring === 'stale' ? 'ESPERANDO' : 'TRABAJANDO';
+    return { id: DIRECTOR, nombre: 'Moni-D', rol: 'Director · monitor', estado: est, tarea: `Vigila ${servicios.length} servicios`,
+      proyecto: 'Todas las áreas', progreso: servicios.length ? ok / servicios.length * 100 : 0, ts: salud?.lastCheckAt ? Date.parse(salud.lastCheckAt) : Date.now(),
+      apariencia: { tipo: 'ceo', puesto: 'ceo', traje: true, ropa: '#22252e', pantalon: '#17191f', piel: '#c68642', pelo: '#111111' },
+      detalle: { salud } };
+  }
+  // Mensajes que describen lo que pasó (se arman con los datos, no son una conversación real).
+  function narrar(a, antes) {
+    if (primera || !antes || antes === a.estado || a.id === DIRECTOR) return;
+    const d = a.detalle;
+    if (a.estado === 'ERROR') {
+      decir(a.id, DIRECTOR, `No respondo: ${d.error || 'sin respuesta'} (${a.tarea}).`);
+      decir(DIRECTOR, a.id, 'Abrí un incidente y avisé al equipo.', 1800);
+    } else if (a.estado === 'REPORTANDO') {
+      const inc = incidentes.filter((i) => i.node_id === d.nodo).sort((x, y) => Date.parse(y.start_at) - Date.parse(x.start_at))[0];
+      decir(a.id, DIRECTOR, `Director, volví a responder${inc?.duration_sec ? ` después de ${duracion(inc.duration_sec)} sin servicio` : ''}.`, 4500);
+      decir(DIRECTOR, a.id, 'Bien. Cierro el incidente y queda en el registro.', 8000);
+    } else if (a.estado === 'ESPERANDO') {
+      decir(a.id, DIRECTOR, d.latencia != null && d.latencia > CONFIG.moniD.latenciaWarnMs ? `Estoy lento: respondí en ${num(d.latencia)} ms.` : 'Fallé una prueba reciente; ahora respondo, pero vigílenme.');
+    } else if (a.estado === 'INACTIVO') {
+      decir(a.id, DIRECTOR, d.pausado ? 'Me pausaron: no me están probando.' : 'Hace rato que nadie me prueba.');
+    }
+  }
+  async function fetchEstado() {
+    const [{ nodes }, s] = await Promise.all([get('/api/nodes'), get('/api/health').catch(() => null)]);
+    salud = s;
+    if (Date.now() - metricasEn > 5 * 60000) {
+      const r = await get(`/api/metrics/nodes?days=${CONFIG.moniD.diasMetricas}`).catch(() => null);
+      if (r) { metricas = new Map(r.metrics.map((x) => [x.nodeId, x])); metricasEn = Date.now(); }
+    }
+    if (Date.now() - incidentesEn > 60000) {
+      const r = await get('/api/incidents?days=7').catch(() => null);
+      if (r) { incidentes = r.incidents; incidentesEn = Date.now(); }
+    }
+    // Historial: solo se piden las pruebas de los servicios que tuvieron una prueba nueva.
+    const pendientes = nodes.filter((n) => n.lastCheckAt && cache.get(n.id)?.lastCheckAt !== n.lastCheckAt);
+    await enParalelo(pendientes, 3, async (n) => {
+      const previo = cache.get(n.id);
+      const r = await get(`/api/nodes/${n.id}/checks?limit=10`).catch(() => null);
+      if (!r) return;
+      const lista = (previo?.checks || []).concat(r.checks.slice().reverse());
+      const vistos = new Set();
+      const unicos = lista.filter((k) => !vistos.has(k.id) && vistos.add(k.id)).sort((a, b) => Date.parse(a.checked_at) - Date.parse(b.checked_at));
+      cache.set(n.id, { lastCheckAt: n.lastCheckAt, checks: unicos.slice(-10) });
+    });
+    const areas = [...new Set(nodes.map((n) => n.area || 'SIN ÁREA'))].sort((a, b) => a.localeCompare(b, 'es'));
+    // Ordenados por área: los compañeros de área quedan sentados juntos.
+    const servicios = nodes.slice().sort((a, b) => (a.area || '').localeCompare(b.area || '', 'es') || a.name.localeCompare(b.name, 'es')).map((n) => aAgente(n, areas));
+    const agentes = [director(servicios), ...servicios];
+    for (const a of agentes) { narrar(a, estadoPrevio.get(a.id)); estadoPrevio.set(a.id, a.estado); ultimo.set(a.id, a); }
+    primera = false;
+    return { agentes, proyectos: areas.length, tareasEnCola: incidentes.filter((i) => !i.end_at).length };
+  }
+  // Al abrir, el registro parte con los incidentes reales de la última semana.
+  function sembrarRegistro() {
+    const evs = [];
+    for (const i of incidentes) {
+      evs.push({ ts: Date.parse(i.start_at), id: `n${i.node_id}`, texto: 'CAÍDO' });
+      if (i.end_at) evs.push({ ts: Date.parse(i.end_at), id: `n${i.node_id}`, texto: `RECUPERADO (${duracion(i.duration_sec)} caído)` });
+    }
+    evs.sort((a, b) => a.ts - b.ts).slice(-40).forEach((e) => registrarEvento(e.id, e.texto, e.ts));
+  }
+  const f = {
+    tipo: 'moni-d', etiqueta: 'EN VIVO · MONI-D', error: null, soloLectura: true,
+    textos: {
+      titulo: 'OFICINA MONI-D',
+      estados: { TRABAJANDO: 'OPERATIVO', ESPERANDO: 'ADVERTENCIA', ERROR: 'CAÍDO', REPORTANDO: 'RECUPERADO', INACTIVO: 'PAUSADO' },
+      colores: { ERROR: '#ff4d5e', ESPERANDO: '#ff8a2e' },
+      tablero: ['SERVICIOS ACTIVOS:', 'ÁREAS:', 'INCIDENTES ABIERTOS:', 'CON ADVERTENCIA:', 'ESTADO:'],
+      ficha: { tarea: 'Dirección', proyecto: 'Área', progreso: `Disponibilidad ${CONFIG.moniD.diasMetricas} d` },
+      cola: 'SERVICIOS CON ADVERTENCIA',
+      placeholder: 'Pregúntale al servicio seleccionado…'
+    },
+    async probar() { await get('/api/health', 3000); },
+    fetchEstado,
+    iniciar(cb, inicial) {
+      onMensaje = cb.onMensaje;
+      if (inicial) { cb.onDatos(inicial); sembrarRegistro(); }
+      const ciclo = async () => {
+        try { cb.onDatos(await fetchEstado()); f.error = null; }
+        catch (e) { f.error = 'MONI-D SIN RESPUESTA'; console.warn('Moni-D:', e.message); }
+        setTimeout(ciclo, CONFIG.moniD.intervaloMs);
+      };
+      setTimeout(ciclo, inicial ? CONFIG.moniD.intervaloMs : 0);
+    },
+    accion() {},                       // solo lectura: la oficina no cambia nada en Moni-D
+    // En el chat, cada servicio contesta con sus datos reales.
+    enviarMensaje(id, texto) {
+      const a = ultimo.get(id);
+      if (!a) return;
+      let r;
+      if (id === DIRECTOR) {
+        const sv = [...ultimo.values()].filter((x) => x.id !== DIRECTOR);
+        const cuenta = (e) => sv.filter((x) => x.estado === e).length;
+        r = `Vigilo ${sv.length} servicios: ${cuenta('TRABAJANDO') + cuenta('REPORTANDO')} operativos, ${cuenta('ERROR')} caídos y ${cuenta('ESPERANDO')} con advertencia. ` +
+          (salud?.lastCheckAt ? `Mi última prueba fue hace ${hace(Date.parse(salud.lastCheckAt))}.` : 'No sé cuándo fue mi última prueba.');
+      } else {
+        const d = a.detalle, disp = `Disponibilidad en ${CONFIG.moniD.diasMetricas} días: ${num(a.progreso, 2)} %.`;
+        if (a.estado === 'ERROR') r = `Estoy caído: ${d.error || 'no respondo'}. Última prueba hace ${hace(a.ts)}. ${disp}`;
+        else if (a.estado === 'INACTIVO') r = d.pausado ? 'Estoy pausado en Moni-D: nadie me está probando.' : `No me prueban desde hace ${hace(a.ts)}.`;
+        else if (a.estado === 'ESPERANDO') r = `Respondo, pero con problemas: ${d.latencia != null && d.latencia > CONFIG.moniD.latenciaWarnMs ? `${num(d.latencia)} ms de latencia` : `fallé una prueba hace ${hace(d.fallaTs)}`}. ${disp}`;
+        else r = `Estoy operativo: hace ${hace(a.ts)} respondí en ${d.latencia != null ? `${num(d.latencia)} ms` : '—'}. ${disp}`;
+      }
+      decir(id, 'usuario', r, 700);
+    }
+  };
+  return f;
+}
+
+
+// =====================================================================
+// ESCENA: cámara dimétrica fija, pixelado y luz con sombras duras
+// =====================================================================
+const C = CONFIG.colores;
+const W = CONFIG.grilla.ancho, L = CONFIG.grilla.largo;
+const mx = (gx) => gx - W / 2 + 0.5;          // casilla → mundo
+const mz = (gz) => gz - L / 2 + 0.5;
+
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+} catch (e) {
+  $('aviso').textContent = 'ESTE NAVEGADOR NO TIENE WEBGL 2.';
+  $('aviso').hidden = false;
+  throw e;
+}
+renderer.setPixelRatio(1);                     // la resolución la decide el paso de pixelado
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.BasicShadowMap;   // sombras duras, sin suavizado
+$('escena').appendChild(renderer.domElement);
+
+const escena = new THREE.Scene();
+escena.background = new THREE.Color(C.fondo);
+const camara = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 400);
+const AZIMUT = Math.PI / 4, ELEVACION = THREE.MathUtils.degToRad(30);
+const mira = new THREE.Vector3(-0.9, 0, -0.9);       // un poco hacia el fondo: la sala de reuniones no queda cortada
+let zoom = 1.05;
+function colocarCamara() {
+  const d = 120;
+  camara.position.set(mira.x + Math.sin(AZIMUT) * Math.cos(ELEVACION) * d, mira.y + Math.sin(ELEVACION) * d,
+    mira.z + Math.cos(AZIMUT) * Math.cos(ELEVACION) * d);
+  camara.lookAt(mira);
+}
+
+const composer = new EffectComposer(renderer);
+const pasePixel = new RenderPixelatedPass(CONFIG.pixelSize, escena, camara, { normalEdgeStrength: 0.35, depthEdgeStrength: 0.5 });
+composer.addPass(pasePixel);
+composer.addPass(new OutputPass());
+
+const etiquetador = new CSS2DRenderer();
+Object.assign(etiquetador.domElement.style, { position: 'fixed', inset: '0', pointerEvents: 'none', zIndex: '1' });
+document.body.appendChild(etiquetador.domElement);
+
+function ajustarTamano() {
+  const asp = innerWidth / innerHeight;
+  const alto = Math.max(21, 38 / asp);          // la planta completa entra en pantallas anchas y angostas
+  Object.assign(camara, { left: -alto * asp / 2, right: alto * asp / 2, top: alto / 2, bottom: -alto / 2, zoom });
+  camara.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+  composer.setSize(innerWidth, innerHeight);
+  etiquetador.setSize(innerWidth, innerHeight);
+}
+addEventListener('resize', ajustarTamano);
+
+escena.add(new THREE.HemisphereLight('#e8eeff', '#4a4258', 1.6));
+const sol = new THREE.DirectionalLight('#fff3dc', 2.4);
+sol.position.set(-14, 26, 10);
+sol.castShadow = true;
+sol.shadow.mapSize.set(2048, 2048);
+Object.assign(sol.shadow.camera, { left: -22, right: 22, top: 22, bottom: -22, near: 1, far: 80 });
+sol.shadow.bias = -0.0008;
+escena.add(sol);
+
+// ---------- materiales y geometrías compartidas ----------
+const materiales = new Map();
+const mat = (color) => {
+  if (!materiales.has(color)) materiales.set(color, new THREE.MeshLambertMaterial({ color }));
+  return materiales.get(color);
+};
+const GEO_CAJA = new THREE.BoxGeometry(1, 1, 1);
+
+// Lotes de cajas por color: cada color termina en un solo InstancedMesh.
+const lotes = new Map();
+function caja(gx, y, gz, sx, sy, sz, color) {
+  if (!lotes.has(color)) lotes.set(color, []);
+  lotes.get(color).push([mx(gx), y + sy / 2, mz(gz), sx, sy, sz]);
+}
+function construirLotes() {
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3();
+  for (const [color, cajas] of lotes) {
+    const im = new THREE.InstancedMesh(GEO_CAJA, mat(color), cajas.length);
+    cajas.forEach(([x, y, z, sx, sy, sz], i) => im.setMatrixAt(i, m.compose(p.set(x, y, z), q, s.set(sx, sy, sz))));
+    im.castShadow = im.receiveShadow = true;
+    escena.add(im);
+  }
+}
+
+// ---------- grilla de ocupación para el pathfinding ----------
+const bloqueado = new Uint8Array(W * L);
+const bordes = new Set();
+const dentro = (x, z) => x >= 0 && z >= 0 && x < W && z < L;
+const bloquear = (x, z) => { if (dentro(x, z)) bloqueado[z * W + x] = 1; };
+const claveBorde = (x1, z1, x2, z2) => (x1 < x2 || (x1 === x2 && z1 < z2) ? `${x1},${z1}|${x2},${z2}` : `${x2},${z2}|${x1},${z1}`);
+const bloquearBorde = (x1, z1, x2, z2) => bordes.add(claveBorde(x1, z1, x2, z2));
+
+// =====================================================================
+// MOBILIARIO
+// =====================================================================
+const enRango = (v, a, b) => v >= a && v <= b;
+const esPasillo = (x, z) => enRango(z, 9, 10) || enRango(x, 10, 11);
+function zona(x, z) {
+  if (enRango(x, 0, 8) && enRango(z, 0, 7)) return 'sala';
+  if (enRango(x, 0, 8) && enRango(z, 12, 21)) return 'ceo';
+  if (esPasillo(x, z)) return 'pasillo';
+  return 'piso';
+}
+
+// Piso: baldosas sobre una losa que flota en el fondo oscuro.
+function construirPiso() {
+  caja(W / 2 - 0.5, -0.6, L / 2 - 0.5, W + 0.5, 0.6, L + 0.5, C.base);
+  caja(W / 2 - 0.5, 0, L / 2 - 0.5, W, 0.02, L, C.junta);
+  const im = new THREE.InstancedMesh(GEO_CAJA, new THREE.MeshLambertMaterial({ color: '#ffffff' }), W * L);
+  const m = new THREE.Matrix4(), col = new THREE.Color();
+  const tonos = { sala: [C.salaPiso, C.salaPiso2], ceo: [C.alfombra, C.alfombra2], pasillo: [C.pasillo, C.pasillo2], piso: [C.piso, C.piso2] };
+  let i = 0;
+  for (let z = 0; z < L; z++) for (let x = 0; x < W; x++) {
+    const zn = zona(x, z), continuo = zn === 'ceo';            // la alfombra va sin juntas
+    m.makeScale(continuo ? 1 : 0.94, 0.1, continuo ? 1 : 0.94).setPosition(mx(x), 0.05, mz(z));
+    im.setMatrixAt(i, m);
+    im.setColorAt(i++, col.set(tonos[zn][(x + z) % 2]));
+  }
+  im.receiveShadow = true;
+  escena.add(im);
+}
+
+// Muros cortados a media altura (los del fondo son más altos y no tapan nada).
+function construirMuros() {
+  const alto = 1.25, fondo = 1.7, g = 0.28;
+  caja(W / 2 - 0.5, 0, -0.5 - g / 2, W + g, fondo, g, C.muro);
+  caja(-0.5 - g / 2, 0, L / 2 - 0.5, g, fondo, L, C.muro);
+  caja(W / 2 - 0.5, fondo, -0.5 - g / 2, W + g, 0.06, g + 0.02, C.muroTope);
+  caja(-0.5 - g / 2, fondo, L / 2 - 0.5, g + 0.02, 0.06, L, C.muroTope);
+  const fila = (z, x0, x1, puertas) => { for (let x = x0; x <= x1; x++) if (!puertas.includes(x)) {
+    caja(x, 0, z, 1, alto, g, C.muro); caja(x, alto, z, 1, 0.06, g + 0.02, C.muroTope); bloquear(x, z); } };
+  const columna = (x, z0, z1, puertas) => { for (let z = z0; z <= z1; z++) if (!puertas.includes(z)) {
+    caja(x, 0, z, g, alto, 1, C.muro); caja(x, alto, z, g + 0.02, 0.06, 1, C.muroTope); bloquear(x, z); } };
+  fila(8, 0, 8, [5]);           // sala de reuniones
+  columna(9, 0, 8, []);
+  fila(11, 0, 8, [6]);          // oficina del director
+  columna(9, 11, 21, [16]);
+}
+
+function planta(x, z) {
+  caja(x, 0, z, 0.42, 0.38, 0.42, C.maceta);
+  caja(x, 0.38, z, 0.55, 0.35, 0.55, C.hoja);
+  caja(x, 0.73, z, 0.35, 0.3, 0.35, '#4fae5c');
+  bloquear(x, z);
+}
+// Silla mirando hacia (dx, dz): asiento, respaldo y pie.
+function silla(x, z, dx, dz, color = C.silla) {
+  caja(x, 0.1, z, 0.12, 0.32, 0.12, '#1b2029');
+  caja(x, 0.05, z, 0.46, 0.06, 0.46, '#1b2029');
+  caja(x, 0.42, z, 0.5, 0.08, 0.5, color);
+  caja(x - dx * 0.24, 0.5, z - dz * 0.24, dx ? 0.08 : 0.5, 0.5, dz ? 0.08 : 0.5, color);
+  bloquear(x, z);
+}
+
+// ---------- pantallas con código verde animado ----------
+function texturaCodigo() {
+  const c = document.createElement('canvas');
+  c.width = 48; c.height = 128;
+  const g = c.getContext('2d');
+  g.fillStyle = '#03130a'; g.fillRect(0, 0, 48, 128);
+  for (let y = 2; y < 128; y += 4) {
+    let x = 2 + 3 * Math.floor(Math.random() * 4);
+    const n = 2 + Math.floor(Math.random() * 4);
+    for (let k = 0; k < n && x < 44; k++) {
+      const w = 3 + Math.floor(Math.random() * 9);
+      g.fillStyle = Math.random() < 0.7 ? '#39ff88' : Math.random() < 0.5 ? '#5ff3ff' : '#ffd84a';
+      g.fillRect(x, y, Math.min(w, 46 - x), 2);
+      x += w + 2;
+    }
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.magFilter = t.minFilter = THREE.NearestFilter;
+  t.wrapT = THREE.RepeatWrapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+function texturaError() {
+  const c = document.createElement('canvas');
+  c.width = 48; c.height = 32;
+  const g = c.getContext('2d');
+  g.fillStyle = '#c4161c'; g.fillRect(0, 0, 48, 32);
+  g.fillStyle = '#fff'; g.fillRect(21, 5, 6, 15); g.fillRect(21, 23, 6, 5);
+  const t = new THREE.CanvasTexture(c);
+  t.magFilter = t.minFilter = THREE.NearestFilter;
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+const TEX_CODIGO = texturaCodigo(), TEX_ERROR = texturaError();
+const GEO_PANTALLA = new THREE.PlaneGeometry(1, 1);
+const pantallas = [];
+// Monitor sobre el escritorio mirando hacia +z (dir = 1) o -z (dir = -1).
+function monitor(x, z, ancho = 0.62, dir = 1) {
+  caja(x, 0.74, z - dir * 0.05, 0.08, 0.16, 0.08, C.monitor);
+  caja(x, 0.86, z - dir * 0.08, ancho, 0.44, 0.06, C.monitor);
+  const tex = TEX_CODIGO.clone();
+  tex.repeat.set(1, 0.32);
+  tex.offset.y = Math.random();
+  const m = new THREE.Mesh(GEO_PANTALLA, new THREE.MeshBasicMaterial({ map: tex }));
+  m.scale.set(ancho - 0.08, 0.36, 1);
+  m.position.set(mx(x), 1.08, mz(z) - dir * 0.08 + dir * 0.035);
+  if (dir < 0) m.rotation.y = Math.PI;
+  escena.add(m);
+  const p = { mesh: m, tex, modo: 'codigo', vel: azar(0.04, 0.09) };
+  pantallas.push(p);
+  return p;
+}
+function modoPantalla(p, modo) {
+  if (p.modo === modo) return;
+  p.modo = modo;
+  const mt = p.mesh.material;
+  if (modo === 'apagado') { mt.map = null; mt.color.set('#05070a'); }
+  else if (modo === 'error') { mt.map = TEX_ERROR; mt.color.set('#ffffff'); }
+  else { mt.map = p.tex; mt.color.set('#ffffff'); }
+  mt.needsUpdate = true;
+}
+
+// ---------- marcador de esquinas rojas (esperando aprobación) ----------
+const MAT_MARCA = new THREE.MeshBasicMaterial({ color: CONFIG.estados.ESPERANDO.color });
+function marcadorEsquinas(x0, z0, x1, z1) {
+  const g = new THREE.Group();
+  const L2 = 0.7, e = 0.09;
+  for (const [x, z, sx, sz] of [[x0, z0, 1, 1], [x1, z0, -1, 1], [x0, z1, 1, -1], [x1, z1, -1, -1]]) {
+    const a = new THREE.Mesh(GEO_CAJA, MAT_MARCA); a.scale.set(L2, 0.06, e); a.position.set(mx(x) + sx * L2 / 2, 0.14, mz(z));
+    const b = new THREE.Mesh(GEO_CAJA, MAT_MARCA); b.scale.set(e, 0.06, L2); b.position.set(mx(x), 0.14, mz(z) + sz * L2 / 2);
+    g.add(a, b);
+  }
+  g.visible = false;
+  escena.add(g);
+  return g;
+}
+
+// Zona invisible para el hover sobre un puesto.
+const golpeablesPuesto = [];
+function zonaHover(x0, z0, x1, z1, id) {
+  const m = new THREE.Mesh(GEO_CAJA, new THREE.MeshBasicMaterial({ visible: false }));
+  m.scale.set(x1 - x0, 1.3, z1 - z0);
+  m.position.set((mx(x0) + mx(x1)) / 2, 0.65, (mz(z0) + mz(z1)) / 2);
+  m.userData = { tipo: 'puesto', id, caja: [x0, z0, x1, z1] };
+  escena.add(m);
+  golpeablesPuesto.push(m);
+}
+
+// ---------- zonas ----------
+const puestos = new Map();       // id -> { asiento, error, monitores, marcador, ... }
+const lugares = { reunion: [], reporte: [], cafe: null, globo: null };
+const carteles = [];
+function cartel(texto, gx, y, gz) {
+  const el = document.createElement('div');
+  el.className = 'cartel';
+  el.textContent = texto;
+  const o = new CSS2DObject(el);
+  o.position.set(mx(gx), y, mz(gz));
+  escena.add(o);
+  carteles.push(o);
+}
+
+function oficinaDirector() {
+  // Escritorio grande de madera.
+  caja(2.75, 0.64, 16, 2.3, 0.1, 3.0, C.madera);
+  caja(2.0, 0, 16, 0.12, 0.64, 2.8, C.madera2); caja(3.5, 0, 16, 0.12, 0.64, 2.8, C.madera2);
+  caja(2.75, 0.1, 14.65, 1.5, 0.5, 0.1, C.madera2);
+  for (let x = 2; x <= 3; x++) for (let z = 15; z <= 17; z++) bloquear(x, z);
+  // Monitor del director: mira hacia -x (hacia su silla).
+  caja(2.45, 0.74, 15.6, 0.08, 0.16, 0.08, C.monitor);
+  caja(2.4, 0.86, 15.6, 0.06, 0.44, 0.6, C.monitor);
+  const texCeo = TEX_CODIGO.clone(); texCeo.repeat.set(1, 0.32);
+  const mCeo = new THREE.Mesh(GEO_PANTALLA, new THREE.MeshBasicMaterial({ map: texCeo }));
+  mCeo.scale.set(0.52, 0.36, 1); mCeo.rotation.y = -Math.PI / 2; mCeo.position.set(mx(2.4) - 0.035, 1.08, mz(15.6));
+  escena.add(mCeo);
+  const pm = { mesh: mCeo, tex: texCeo, modo: 'codigo', vel: 0.05 };
+  pantallas.push(pm);
+  caja(2.9, 0.74, 17.1, 0.3, 0.06, 0.4, '#e9e4d8');                      // papeles
+  silla(1, 16, 1, 0, '#1a1c22');                                             // silla del director
+  silla(5, 15, -1, 0, '#7a3b2a'); silla(5, 17, -1, 0, '#7a3b2a');            // sillas de visita
+  for (let x = 1; x <= 4; x++) caja(x, 0, 12.2, 0.95, 1.5, 0.4, C.madera2);   // librero
+  for (let x = 1; x <= 4; x++) for (const [y, col] of [[0.45, '#c0392b'], [0.95, '#2980b9']]) caja(x, y, 12.35, 0.8, 0.32, 0.12, col);
+  for (let x = 1; x <= 4; x++) bloquear(x, 12);
+  planta(8, 21); planta(0, 21);
+  caja(7.5, 0.72, 11.17, 1.6, 0.42, 0.05, C.placa);                         // placa en el muro interior
+  cartel('OFICINA DEL DIRECTOR GENERAL', 7.5, 1.95, 11.2);
+  puestos.set('ceo', { id: 'ceo', tipo: 'ceo', asiento: { x: 1, z: 16, dx: 1, dz: 0 }, error: { x: 1, z: 17, dx: 1, dz: 0 },
+    monitores: [pm], marcador: marcadorEsquinas(0.5, 14.5, 4.5, 17.5) });
+  zonaHover(0.5, 14.5, 4.5, 17.5, 'ceo');
+  lugares.reporte = [{ x: 4, z: 16, dx: -1, dz: 0 }, { x: 5, z: 16, dx: -1, dz: 0 }, { x: 6, z: 16, dx: -1, dz: 0 }];
+}
+
+function salaReuniones() {
+  caja(4, 0.62, 3.5, 5.0, 0.1, 2.0, '#e3ddd0');
+  caja(2, 0, 3.5, 0.2, 0.62, 1.4, '#6d665c'); caja(6, 0, 3.5, 0.2, 0.62, 1.4, '#6d665c');
+  for (let x = 2; x <= 6; x++) { bloquear(x, 3); bloquear(x, 4); }
+  for (let x = 2; x <= 6; x++) {
+    silla(x, 2, 0, 1); lugares.reunion.push({ x, z: 2, dx: 0, dz: 1 });
+    silla(x, 5, 0, -1); lugares.reunion.push({ x, z: 5, dx: 0, dz: -1 });
+  }
+  // Pizarra con post-its en el muro del fondo.
+  caja(4, 0.55, -0.32, 3.2, 1.0, 0.06, C.marco);
+  caja(4, 0.6, -0.28, 3.0, 0.9, 0.06, C.pizarra);
+  const notas = ['#ffd84a', '#ff8fb1', '#7fd1ff', '#9be36b'];
+  for (let i = 0; i < 9; i++) caja(2.8 + (i % 5) * 0.55, 0.75 + Math.floor(i / 5) * 0.35, -0.24, 0.26, 0.24, 0.03, notas[i % 4]);
+  planta(8, 0); planta(0, 7);
+  cartel('SALA DE REUNIONES', 4, 2.3, -0.4);
+  lugares.globo = new THREE.Vector3(mx(4), 2.2, mz(3.5));
+}
+
+function zonaPizarra() {
+  // Pizarra en atril, mirando hacia +z.
+  caja(14.6, 0, 2, 0.08, 1.7, 0.08, C.marco); caja(16.4, 0, 2, 0.08, 1.7, 0.08, C.marco);
+  caja(15.5, 0.6, 2, 2.1, 1.15, 0.08, C.marco);
+  caja(15.5, 0.65, 2.04, 1.95, 1.05, 0.04, C.pizarra);
+  const barras = [['#3d6fd1', 0.3], ['#6bff8a', 0.55], ['#ff8a2e', 0.4], ['#3d6fd1', 0.75]];
+  barras.forEach(([col, h], i) => caja(14.9 + i * 0.3, 0.75, 2.08, 0.2, h, 0.02, col));
+  caja(16.3, 1.3, 2.08, 0.28, 0.26, 0.02, '#ffd84a'); caja(16.3, 0.95, 2.08, 0.28, 0.26, 0.02, '#ff8fb1');
+  bloquear(15, 2); bloquear(16, 2);
+  silla(15, 5, 0, -1, '#3b4a62'); silla(16, 5, 0, -1, '#3b4a62');
+  // Escritorio de apoyo con monitor.
+  caja(12.5, 0.64, 6.5, 1.9, 0.08, 0.9, C.escritorio);
+  caja(11.65, 0, 6.5, 0.1, 0.64, 0.8, C.patas); caja(13.35, 0, 6.5, 0.1, 0.64, 0.8, C.patas);
+  bloquear(12, 6); bloquear(13, 6);
+  monitor(12.5, 6.2, 0.6, 1);
+  // Cafetera (para los inactivos).
+  caja(18.5, 0, 0.1, 1.9, 0.8, 0.75, C.escritorio);
+  caja(18.2, 0.8, 0.05, 0.5, 0.7, 0.45, C.cafetera);
+  caja(18.2, 1.25, 0.29, 0.08, 0.08, 0.02, '#ff3b3b');
+  caja(18.9, 0.8, 0.1, 0.16, 0.16, 0.16, '#f4f4f4');
+  bloquear(18, 0); bloquear(19, 0);
+  caja(17, 0, 0, 0.5, 1.2, 0.5, '#8fb7d8'); caja(17, 1.2, 0, 0.32, 0.36, 0.32, '#cfe8ff'); bloquear(17, 0);   // dispensador de agua
+  planta(12, 0); planta(19, 7);
+  cartel('CAFÉ', 18.5, 2.3, 0);
+  puestos.set('pizarra', { id: 'pizarra', tipo: 'pizarra', presentar: { x: 14, z: 2, dx: 0, dz: 1 }, error: { x: 14, z: 3, dx: 0, dz: 1 },
+    monitores: [], marcador: marcadorEsquinas(13.5, 1.5, 16.5, 3.5) });
+  zonaHover(13.5, 1.5, 16.5, 3.5, 'pizarra');
+  lugares.cafe = { x: 18, z: 1, dx: 0, dz: -1 };
+}
+
+const leds = [];
+function archivo() {
+  for (let x = 21; x <= 25; x++) {
+    caja(x, 0, 0.05, 0.92, 1.35, 0.7, C.archivador);
+    for (let k = 0; k < 3; k++) caja(x, 0.25 + k * 0.4, 0.41, 0.3, 0.06, 0.03, C.manilla);
+    bloquear(x, 0);
+  }
+  for (let x = 21; x <= 24; x++) { caja(x, 0, 3, 0.92, 1.1, 0.7, C.archivador); caja(x, 0.75, 3.36, 0.3, 0.06, 0.03, C.manilla); bloquear(x, 3); }
+  for (let x = 26; x <= 29; x++) {
+    caja(x, 0, 0.05, 0.9, 2.0, 0.85, C.rack);
+    for (let k = 0; k < 6; k++) caja(x, 0.2 + k * 0.3, 0.49, 0.75, 0.04, 0.02, '#353b46');
+    for (let k = 0; k < 6; k++) leds.push(new THREE.Vector3(mx(x) - 0.3 + (k % 3) * 0.08, 0.27 + k * 0.3, mz(0.05) + 0.44));
+    bloquear(x, 0);
+  }
+  planta(29, 7);
+  cartel('ARCHIVO · SERVIDORES', 25, 2.6, 0);
+}
+let mallaLeds = null;
+function construirLeds() {
+  mallaLeds = new THREE.InstancedMesh(GEO_CAJA, new THREE.MeshBasicMaterial({ color: '#ffffff' }), leds.length);
+  const m = new THREE.Matrix4();
+  leds.forEach((p, i) => { mallaLeds.setMatrixAt(i, m.makeScale(0.05, 0.05, 0.03).setPosition(p)); mallaLeds.setColorAt(i, new THREE.Color('#39ff88')); });
+  escena.add(mallaLeds);
+}
+const LED_COLORES = ['#39ff88', '#39ff88', '#39ff88', '#5ff3ff', '#ffd84a', '#ff3b3b', '#0d2a18'].map((c) => new THREE.Color(c));
+function parpadearLeds() {
+  if (!mallaLeds) return;
+  for (let i = 0; i < leds.length; i++) if (Math.random() < 0.18) mallaLeds.setColorAt(i, elegir(LED_COLORES));
+  mallaLeds.instanceColor.needsUpdate = true;
+}
+
+// Cubículo: escritorio naranjo, 1–3 monitores, torre, silla y mamparas bajas verde agua.
+function cubiculo({ id, x: x0, z: z0, monitores = 2 }) {
+  caja(x0 + 1, 0.64, z0 - 0.02, 2.9, 0.08, 0.86, C.escritorio);
+  caja(x0 - 0.38, 0, z0, 0.08, 0.64, 0.78, C.patas); caja(x0 + 2.38, 0, z0, 0.08, 0.64, 0.78, C.patas);
+  caja(x0 + 1, 0.15, z0 - 0.3, 2.6, 0.45, 0.06, C.patas);
+  for (let x = x0; x <= x0 + 2; x++) bloquear(x, z0);
+  const lista = [];
+  const n = Math.max(1, Math.min(3, monitores));
+  for (let k = 0; k < n; k++) lista.push(monitor(x0 + 1 + (k - (n - 1) / 2) * 0.66, z0 - 0.12, 0.6, 1));
+  caja(x0 + 1, 0.72, z0 + 0.22, 0.6, 0.03, 0.18, '#1b2029');                            // teclado
+  caja(x0 + 2.15, 0.72, z0 + 0.15, 0.3, 0.12, 0.22, '#e8c547');                         // carpeta
+  caja(x0 + 3, 0, z0, 0.32, 0.6, 0.55, C.torre); caja(x0 + 3, 0.45, z0 + 0.28, 0.06, 0.04, 0.02, '#39ff88');
+  bloquear(x0 + 3, z0);
+  silla(x0 + 1, z0 + 1, 0, -1);
+  // Mamparas: fondo (5 casillas) y costado izquierdo (3 casillas); también cortan el paso.
+  const hM = 1.0, gM = 0.12;
+  caja(x0 + 2, 0, z0 - 0.5, 5.0, hM, gM, C.mampara); caja(x0 + 2, hM, z0 - 0.5, 5.0, 0.06, gM + 0.02, C.mamparaTope);
+  caja(x0 - 0.5, 0, z0 + 1, gM, hM, 3.0, C.mampara); caja(x0 - 0.5, hM, z0 + 1, gM + 0.02, 0.06, 3.0, C.mamparaTope);
+  for (let x = x0; x <= x0 + 4; x++) bloquearBorde(x, z0 - 1, x, z0);
+  for (let z = z0; z <= z0 + 2; z++) bloquearBorde(x0 - 1, z, x0, z);
+  puestos.set(id, { id, tipo: 'cubiculo', asiento: { x: x0 + 1, z: z0 + 1, dx: 0, dz: -1 }, error: { x: x0 + 1, z: z0 + 2, dx: 0, dz: -1 },
+    monitores: lista, marcador: marcadorEsquinas(x0 - 0.5, z0 - 0.5, x0 + 3.5, z0 + 2.5) });
+  zonaHover(x0 - 0.5, z0 - 0.5, x0 + 3.5, z0 + 1.5, id);
+}
+
+// Puesto compacto de 2 casillas (para oficinas con más de 6 personas): escritorio, monitor, silla y mamparas.
+function puestoCompacto(id, x0, z0, primeroDeFila) {
+  caja(x0 + 0.5, 0.64, z0 - 0.02, 1.9, 0.08, 0.86, C.escritorio);
+  caja(x0 - 0.38, 0, z0, 0.08, 0.64, 0.78, C.patas); caja(x0 + 1.38, 0, z0, 0.08, 0.64, 0.78, C.patas);
+  bloquear(x0, z0); bloquear(x0 + 1, z0);
+  const m = monitor(x0, z0 - 0.12, 0.66, 1);
+  caja(x0, 0.72, z0 + 0.22, 0.55, 0.03, 0.18, '#1b2029');
+  caja(x0 + 0.95, 0.72, z0 - 0.1, 0.24, 0.36, 0.42, C.torre);
+  caja(x0 + 0.95, 1.0, z0 + 0.12, 0.05, 0.04, 0.02, '#39ff88');
+  silla(x0, z0 + 1, 0, -1);
+  const hM = 1.0, gM = 0.12;
+  caja(x0 + 0.5, 0, z0 - 0.5, 2.0, hM, gM, C.mampara); caja(x0 + 0.5, hM, z0 - 0.5, 2.0, 0.06, gM + 0.02, C.mamparaTope);
+  caja(x0 + 1.5, 0, z0 + 0.5, gM, hM, 2.0, C.mampara); caja(x0 + 1.5, hM, z0 + 0.5, gM + 0.02, 0.06, 2.0, C.mamparaTope);
+  bloquearBorde(x0, z0 - 1, x0, z0); bloquearBorde(x0 + 1, z0 - 1, x0 + 1, z0);
+  bloquearBorde(x0 + 1, z0, x0 + 2, z0); bloquearBorde(x0 + 1, z0 + 1, x0 + 2, z0 + 1);
+  if (primeroDeFila) {
+    caja(x0 - 0.5, 0, z0 + 0.5, gM, hM, 2.0, C.mampara); caja(x0 - 0.5, hM, z0 + 0.5, gM + 0.02, 0.06, 2.0, C.mamparaTope);
+    bloquearBorde(x0 - 1, z0, x0, z0); bloquearBorde(x0 - 1, z0 + 1, x0, z0 + 1);
+  }
+  puestos.set(id, { id, tipo: 'cubiculo', asiento: { x: x0, z: z0 + 1, dx: 0, dz: -1 }, error: { x: x0, z: z0 + 2, dx: 0, dz: -1 },
+    monitores: [m], marcador: marcadorEsquinas(x0 - 0.5, z0 - 0.5, x0 + 1.5, z0 + 1.5) });
+  zonaHover(x0 - 0.5, z0 - 0.5, x0 + 1.5, z0 + 1.5, id);
+}
+// Hasta 24 puestos en 3 filas de 8; cada fila deja un pasillo delante de las sillas.
+function filasCompactas(n) {
+  let k = 0;
+  for (const z0 of [12, 15, 18]) for (let i = 0; i < 8; i++) {
+    if (k >= Math.min(n, 24)) return;
+    puestoCompacto(`p${++k}`, 13 + i * 2, z0, i === 0);
+  }
+}
+
+// nPuestos = cuántos necesitan escritorio: hasta 6 se usan los cubículos grandes de la referencia.
+function construirOficina(nPuestos = CONFIG.cubiculos.length) {
+  construirPiso();
+  construirMuros();
+  oficinaDirector();
+  salaReuniones();
+  zonaPizarra();
+  archivo();
+  if (nPuestos <= CONFIG.cubiculos.length) CONFIG.cubiculos.forEach(cubiculo); else filasCompactas(nPuestos);
+  planta(12, 21); planta(29, 21); planta(28, 11);
+  construirLotes();
+  construirLeds();
+}
+
+
+// =====================================================================
+// PERSONAJES: voxel (cabeza, pelo, torso, brazos, piernas) con animación procedural
+// =====================================================================
+function parte(color, sx, sy, sz, x, y, z, padre) {
+  const m = new THREE.Mesh(GEO_CAJA, mat(color));
+  m.scale.set(sx, sy, sz);
+  m.position.set(x, y, z);
+  m.castShadow = true;
+  padre.add(m);
+  return m;
+}
+function crearPersonaje(def) {
+  const raiz = new THREE.Group();
+  const cuerpo = new THREE.Group();
+  raiz.add(cuerpo);
+  const pierna = (x) => {
+    const muslo = new THREE.Group(); muslo.position.set(x, 0.42, 0); cuerpo.add(muslo);
+    parte(def.pantalon, 0.13, 0.22, 0.15, 0, -0.11, 0, muslo);
+    const rodilla = new THREE.Group(); rodilla.position.y = -0.22; muslo.add(rodilla);
+    parte(def.pantalon, 0.12, 0.16, 0.14, 0, -0.08, 0, rodilla);
+    parte('#1b1d22', 0.14, 0.05, 0.21, 0, -0.18, 0.03, rodilla);
+    return { muslo, rodilla };
+  };
+  const pI = pierna(-0.085), pD = pierna(0.085);
+  const torso = new THREE.Group(); torso.position.y = 0.42; cuerpo.add(torso);
+  parte(def.ropa, 0.34, 0.38, 0.2, 0, 0.19, 0, torso);
+  if (def.traje) { parte('#f2f2f2', 0.1, 0.17, 0.01, 0, 0.28, 0.102, torso); parte('#b3262d', 0.04, 0.15, 0.012, 0, 0.25, 0.108, torso); }
+  const brazo = (x) => {
+    const b = new THREE.Group(); b.position.set(x, 0.35, 0); torso.add(b);
+    parte(def.ropa, 0.1, 0.3, 0.12, 0, -0.15, 0, b);
+    parte(def.piel, 0.09, 0.08, 0.1, 0, -0.33, 0, b);
+    return b;
+  };
+  const bI = brazo(-0.225), bD = brazo(0.225);
+  const cabeza = new THREE.Group(); cabeza.position.y = 0.39; torso.add(cabeza);
+  parte(def.piel, 0.27, 0.26, 0.25, 0, 0.13, 0, cabeza);
+  parte(def.pelo, 0.29, 0.08, 0.27, 0, 0.29, 0, cabeza);
+  parte(def.pelo, 0.29, 0.17, 0.06, 0, 0.19, -0.11, cabeza);
+  parte(def.pelo, 0.03, 0.1, 0.2, -0.14, 0.22, -0.02, cabeza); parte(def.pelo, 0.03, 0.1, 0.2, 0.14, 0.22, -0.02, cabeza);
+  parte('#111111', 0.045, 0.045, 0.01, -0.06, 0.14, 0.127, cabeza); parte('#111111', 0.045, 0.045, 0.01, 0.06, 0.14, 0.127, cabeza);
+  escena.add(raiz);
+  return { raiz, cuerpo, pI, pD, torso, bI, bD, cabeza };
+}
+
+// Signo "!" voxel que flota sobre la cabeza (rojo = error, ámbar = aprobaciones pendientes del CEO).
+function crearExclamacion(color) {
+  const g = new THREE.Group();
+  const m = new THREE.MeshBasicMaterial({ color });
+  const a = new THREE.Mesh(GEO_CAJA, m); a.scale.set(0.17, 0.42, 0.17); a.position.y = 0.32;
+  const b = new THREE.Mesh(GEO_CAJA, m); b.scale.set(0.17, 0.14, 0.17);
+  g.add(a, b);
+  g.visible = false;
+  escena.add(g);
+  return g;
+}
+
+// Pose por fotograma. t = tiempo, fase = desfase propio, v = 0..1 si camina.
+const POSES = {
+  caminar(p, t, ag) {
+    const s = Math.sin(ag.paso * 2.2), k = REDUCIR ? 0 : 1;
+    p.cuerpo.position.y = Math.abs(Math.cos(ag.paso * 2.2)) * 0.04 * k;
+    p.pI.muslo.rotation.x = s * 0.55 * k; p.pD.muslo.rotation.x = -s * 0.55 * k;
+    p.pI.rodilla.rotation.x = Math.max(0, -s) * 0.5 * k; p.pD.rodilla.rotation.x = Math.max(0, s) * 0.5 * k;
+    p.bI.rotation.set(-s * 0.45 * k, 0, 0); p.bD.rotation.set(s * 0.45 * k, 0, 0);
+  },
+  sentado(p, t, ag, brazos = -1.0) {
+    p.cuerpo.position.y = 0.1;
+    p.pI.muslo.rotation.x = p.pD.muslo.rotation.x = -Math.PI / 2;
+    p.pI.rodilla.rotation.x = p.pD.rodilla.rotation.x = Math.PI / 2;
+    p.bI.rotation.set(brazos, 0, 0); p.bD.rotation.set(brazos, 0, 0);
+  },
+  tecleando(p, t, ag) {
+    POSES.sentado(p, t, ag, -1.25);
+    if (REDUCIR) return;
+    p.bI.rotation.x += Math.sin(t * 13 + ag.fase) * 0.07;
+    p.bD.rotation.x += Math.sin(t * 13 + ag.fase + 1.7) * 0.07;
+    p.cabeza.rotation.x = 0.12;
+  },
+  reunion(p, t, ag) {
+    POSES.sentado(p, t, ag, -0.85);
+    if (!REDUCIR) p.cabeza.rotation.y = Math.sin(t * 0.7 + ag.fase) * 0.45;
+  },
+  quieto(p, t, ag) {
+    POSES.sentado(p, t, ag, -0.7);
+    p.cabeza.rotation.x = -0.08;
+  },
+  depie(p, t, ag) {
+    p.cuerpo.position.y = 0;
+    for (const q of [p.pI, p.pD]) { q.muslo.rotation.x = 0; q.rodilla.rotation.x = 0; }
+    p.bI.rotation.set(0, 0, -0.05); p.bD.rotation.set(0, 0, 0.05);
+    if (!REDUCIR) p.torso.scale.y = 1 + Math.sin(t * 2.2 + ag.fase) * 0.025;      // respiración
+  },
+  presentando(p, t, ag) {
+    POSES.depie(p, t, ag);
+    p.bD.rotation.set(0, 0, 1.35 + (REDUCIR ? 0 : Math.sin(t * 2.5) * 0.15));
+    p.bI.rotation.set(REDUCIR ? -0.4 : -0.4 + Math.sin(t * 3 + 1) * 0.25, 0, 0);
+    if (!REDUCIR) p.cabeza.rotation.y = Math.sin(t * 0.8) * 0.5;
+  },
+  reportando(p, t, ag) {
+    POSES.depie(p, t, ag);
+    if (!REDUCIR) p.bD.rotation.set(-0.5 + Math.sin(t * 4) * 0.3, 0, 0.1);
+  },
+  cafe(p, t, ag) {
+    POSES.depie(p, t, ag);
+    const sorbo = REDUCIR ? 0 : Math.max(0, Math.sin(t * 0.9 + ag.fase)) * 0.9;
+    p.bD.rotation.set(-0.9 - sorbo, 0, 0.15);
+  },
+  error(p, t, ag) {
+    POSES.depie(p, t, ag);
+    const tiembla = REDUCIR ? 0 : Math.sin(t * 22) * 0.04;
+    p.bI.rotation.set(-2.75, 0, 0.45 + tiembla); p.bD.rotation.set(-2.75, 0, -0.45 - tiembla);   // manos a la cabeza
+    if (!REDUCIR) p.cuerpo.position.x = Math.sin(t * 18) * 0.015;
+  }
+};
+function reiniciarPose(p) {
+  p.cabeza.rotation.set(0, 0, 0);
+  p.torso.scale.y = 1;
+  p.cuerpo.position.x = 0;
+}
+
+// =====================================================================
+// PATHFINDING: A* sobre la grilla, 4 direcciones, sin atravesar muebles ni mamparas
+// =====================================================================
+function buscarRuta(x0, z0, x1, z1) {
+  if (x0 === x1 && z0 === z1) return [];
+  const N = W * L, meta = z1 * W + x1, inicio = z0 * W + x0;
+  const g = new Float32Array(N).fill(Infinity), padre = new Int32Array(N).fill(-1), cerrado = new Uint8Array(N);
+  const heap = [];
+  const h = (i) => Math.abs((i % W) - x1) + Math.abs(Math.floor(i / W) - z1);
+  const empujar = (i, f) => {
+    heap.push([f, i]);
+    let k = heap.length - 1;
+    while (k > 0) { const pk = (k - 1) >> 1; if (heap[pk][0] <= heap[k][0]) break; [heap[pk], heap[k]] = [heap[k], heap[pk]]; k = pk; }
+  };
+  const sacar = () => {
+    const top = heap[0], ult = heap.pop();
+    if (heap.length) {
+      heap[0] = ult;
+      let k = 0;
+      for (;;) {
+        const a = 2 * k + 1, b = a + 1;
+        let m = k;
+        if (a < heap.length && heap[a][0] < heap[m][0]) m = a;
+        if (b < heap.length && heap[b][0] < heap[m][0]) m = b;
+        if (m === k) break;
+        [heap[m], heap[k]] = [heap[k], heap[m]]; k = m;
+      }
+    }
+    return top;
+  };
+  g[inicio] = 0;
+  empujar(inicio, h(inicio));
+  while (heap.length) {
+    const [, i] = sacar();
+    if (i === meta) break;
+    if (cerrado[i]) continue;
+    cerrado[i] = 1;
+    const x = i % W, z = (i - x) / W;
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = x + dx, nz = z + dz;
+      if (!dentro(nx, nz)) continue;
+      const j = nz * W + nx;
+      if ((bloqueado[j] && j !== meta) || bordes.has(claveBorde(x, z, nx, nz))) continue;
+      const ng = g[i] + 1;
+      if (ng < g[j]) { g[j] = ng; padre[j] = i; empujar(j, ng + h(j)); }
+    }
+  }
+  if (padre[meta] === -1) return null;
+  const ruta = [];
+  for (let i = meta; i !== inicio; i = padre[i]) ruta.push({ x: i % W, z: Math.floor(i / W) });
+  return ruta.reverse();
+}
+// Casillas libres para deambular (pasillos y open space).
+let casillasLibres = [];
+function calcularCasillasLibres() {
+  casillasLibres = [];
+  for (let z = 0; z < L; z++) for (let x = 0; x < W; x++) {
+    const zn = zona(x, z);
+    if (!bloqueado[z * W + x] && (zn === 'pasillo' || zn === 'piso')) casillasLibres.push({ x, z });
+  }
+}
+
+
+// =====================================================================
+// MÁQUINA DE ESTADOS: del estado del agente a su comportamiento en la oficina
+// =====================================================================
+const visuales = new Map();      // id -> visual del agente
+const reservas = new Map();      // "x,z" -> id del agente que ocupa ese lugar
+const GEO_HIT = new THREE.BoxGeometry(0.75, 1.35, 0.75);
+const MAT_HIT = new THREE.MeshBasicMaterial({ visible: false });
+const PALETA_EXTRA = ['#c0392b', '#16a085', '#8e44ad', '#d35400', '#2980b9', '#27ae60'];
+let rondaPuesto = 0;
+
+function definicionDe(ag) {
+  const d = CONFIG.agentes.find((x) => x.id === ag.id);
+  if (d) return d;
+  // Agentes que llegan de una fuente real sin estar en CONFIG: colores y puesto automáticos.
+  const h = [...String(ag.id)].reduce((a, c) => a + c.charCodeAt(0), 0);
+  // La fuente puede entregar su apariencia (Moni-D viste a cada área de un color y sienta al director en su oficina).
+  return { id: ag.id, nombre: ag.nombre, rol: ag.rol, tipo: 'dev', ropa: PALETA_EXTRA[h % PALETA_EXTRA.length], pantalon: '#2b3445',
+    piel: ['#f1c27d', '#c68642', '#e0ac69', '#8d5524'][h % 4], pelo: '#2a1b10', puesto: null, ...(ag.apariencia || {}) };
+}
+const necesitaEscritorio = (def) => def.puesto !== 'ceo' && def.puesto !== 'pizarra';
+function puestoDe(def) {
+  if (puestos.has(def.puesto)) return puestos.get(def.puesto);
+  const escritorios = [...puestos.keys()].filter((id) => id !== 'ceo' && id !== 'pizarra');
+  const libres = escritorios.filter((id) => ![...visuales.values()].some((v) => v.puesto.id === id));
+  return puestos.get(libres[0] || escritorios[rondaPuesto++ % escritorios.length]);
+}
+
+function crearVisual(ag) {
+  const def = definicionDe(ag);
+  const p = crearPersonaje(def);
+  const puesto = puestoDe(def);
+  const el = document.createElement('div');
+  el.className = 'ancla';
+  el.innerHTML = `<div class="placa"><div class="nom">${esc(ag.nombre).toUpperCase()}<span class="rol">${esc(ag.rol).toUpperCase()}</span></div><div class="est"></div></div>`;
+  const placa = new CSS2DObject(el);
+  placa.position.set(0, 1.32, 0);
+  p.raiz.add(placa);
+  const hit = new THREE.Mesh(GEO_HIT, MAT_HIT);
+  hit.position.y = 0.68;
+  hit.userData = { tipo: 'agente', id: ag.id };
+  p.raiz.add(hit);
+  const v = { id: ag.id, def, p, puesto, placa, el, hit, x: 0, z: 0, ruta: [], destino: null, caminando: false, yaw: 0, yawObj: 0,
+    paso: 0, fase: Math.random() * 10, exc: crearExclamacion(def.tipo === 'ceo' ? '#ffb02e' : CONFIG.estados.ERROR.color),
+    reserva: null, espera: 0, llegada: performance.now(), enCafe: false, estadoVisto: null };
+  visuales.set(ag.id, v);
+  const o = objetivo(v, modelo.agentes.get(ag.id));
+  v.x = o.x; v.z = o.z; v.destino = o; v.yaw = v.yawObj = Math.atan2(o.dx, o.dz);
+  pintarPlaca(v);
+  return v;
+}
+function quitarVisual(id) {
+  const v = visuales.get(id);
+  if (!v) return;
+  liberar(v);
+  v.placa.element.remove();
+  escena.remove(v.p.raiz, v.exc);
+  visuales.delete(id);
+}
+
+const clave = (l) => `${l.x},${l.z}`;
+function liberar(v) { if (v.reserva) { reservas.delete(v.reserva); v.reserva = null; } }
+function reservar(v, lista) {
+  const libre = lista.find((l) => !reservas.has(clave(l)) || reservas.get(clave(l)) === v.id);
+  if (!libre) return null;
+  liberar(v);
+  v.reserva = clave(libre);
+  reservas.set(v.reserva, v.id);
+  return libre;
+}
+const conPose = (l, pose) => ({ x: l.x, z: l.z, dx: l.dx, dz: l.dz, pose });
+function puestoPropio(v, pose) {
+  const pu = v.puesto;
+  if (pu.tipo === 'pizarra') return conPose(pu.presentar, pose === 'tecleando' ? 'presentando' : 'depie');
+  return conPose(pu.asiento, pose);
+}
+function casillaAlAzar() {
+  const c = elegir(casillasLibres);
+  return { x: c.x, z: c.z, dx: elegir([-1, 1]), dz: 0, pose: 'depie' };
+}
+
+// Dónde debe estar y qué pose tiene un agente según su estado.
+function objetivo(v, ag) {
+  const est = ag?.estado || 'INACTIVO';
+  if (est !== 'INACTIVO') v.enCafe = false;
+  switch (est) {
+    case 'TRABAJANDO': liberar(v); return puestoPropio(v, 'tecleando');
+    case 'ESPERANDO': liberar(v); return puestoPropio(v, 'quieto');
+    case 'ERROR': liberar(v); return conPose(v.puesto.error, 'error');
+    case 'REUNION': {
+      const l = reservar(v, lugares.reunion);
+      return l ? conPose(l, 'reunion') : casillaAlAzar();
+    }
+    case 'REPORTANDO': {
+      if (v.def.tipo === 'ceo') return puestoPropio(v, 'tecleando');
+      const l = reservar(v, lugares.reporte);
+      return l ? conPose(l, 'reportando') : casillaAlAzar();
+    }
+    default: {
+      // Inactivo: primero un café y después deambula por la oficina.
+      v.espera = azar(5000, 9000);         // cuánto se queda al llegar
+      if (!v.enCafe && !reservas.has(clave(lugares.cafe))) { v.enCafe = true; return conPose(reservar(v, [lugares.cafe]), 'cafe'); }
+      liberar(v);
+      v.enCafe = true;
+      return casillaAlAzar();
+    }
+  }
+}
+function irA(v, o) {
+  v.destino = o;
+  const desde = { x: Math.round(v.x), z: Math.round(v.z) };
+  const ruta = buscarRuta(desde.x, desde.z, o.x, o.z);
+  if (ruta === null) { v.x = o.x; v.z = o.z; v.ruta = []; v.llegada = performance.now(); return; }       // sin camino posible: aparece en su lugar
+  // Si iba entre dos casillas, primero vuelve al centro de la más cercana.
+  v.ruta = (Math.abs(v.x - desde.x) + Math.abs(v.z - desde.z) > 0.01 ? [desde] : []).concat(ruta);
+}
+function replanificar(v) {
+  const ag = modelo.agentes.get(v.id);
+  irA(v, objetivo(v, ag));
+  v.estadoVisto = ag?.estado;
+}
+
+function moverAgente(v, dt) {
+  if (v.ruta.length) {
+    const sig = v.ruta[0];
+    const dx = sig.x - v.x, dz = sig.z - v.z, d = Math.hypot(dx, dz), avance = CONFIG.velocidadCaminar * dt;
+    if (d <= avance) { v.x = sig.x; v.z = sig.z; v.ruta.shift(); if (!v.ruta.length) v.llegada = performance.now(); } else { v.x += dx / d * avance; v.z += dz / d * avance; }
+    if (d > 1e-4) v.yawObj = Math.atan2(dx, dz);
+    v.paso += avance * 3;
+    v.caminando = true;
+  } else {
+    v.caminando = false;
+    if (v.destino) v.yawObj = Math.atan2(v.destino.dx, v.destino.dz);
+  }
+  const giro = ((v.yawObj - v.yaw) % (Math.PI * 2) + Math.PI * 3) % (Math.PI * 2) - Math.PI;
+  v.yaw += giro * Math.min(1, dt * 12);
+  v.p.raiz.position.set(mx(v.x), 0, mz(v.z));
+  v.p.raiz.rotation.y = v.yaw;
+}
+function animarAgente(v, t) {
+  reiniciarPose(v.p);
+  if (v.caminando) POSES.caminar(v.p, t, v);
+  else POSES[v.destino?.pose || 'depie'](v.p, t, v);
+  const ag = modelo.agentes.get(v.id);
+  // "!" rojo sobre quien está en error; ámbar sobre el CEO si hay aprobaciones pendientes.
+  const pendientes = v.def.tipo === 'ceo' && [...modelo.agentes.values()].some((a) => a.estado === 'ESPERANDO');
+  v.exc.visible = ag?.estado === 'ERROR' || pendientes;
+  // Va al costado de la cabeza (hacia la derecha de la pantalla) para que la placa no lo tape.
+  if (v.exc.visible) v.exc.position.set(mx(v.x) + 0.42, 1.2 + (REDUCIR ? 0 : Math.sin(t * 4) * 0.08), mz(v.z) - 0.42);
+  // Inactivo: cuando termina el café, sale a caminar; al llegar, elige otro rumbo.
+  if (ag?.estado === 'INACTIVO' && !v.ruta.length && performance.now() - v.llegada > v.espera) replanificar(v);
+}
+function pintarPlaca(v) {
+  const ag = modelo.agentes.get(v.id);
+  if (!ag) return;
+  const e = CONFIG.estados[ag.estado];
+  const est = v.el.querySelector('.est');
+  est.textContent = e.texto;
+  est.className = `est ${ag.estado}`;
+  est.style.color = e.color;
+}
+
+// Monitores, marcadores y LEDs según el estado de cada dueño de puesto.
+function actualizarPuestos(t, dt) {
+  const dueno = new Map();
+  for (const v of visuales.values()) if (!dueno.has(v.puesto.id)) dueno.set(v.puesto.id, modelo.agentes.get(v.id));
+  for (const [id, pu] of puestos) {
+    const est = dueno.get(id)?.estado;
+    const modo = !est ? 'apagado' : est === 'ERROR' ? 'error' : est === 'INACTIVO' ? 'apagado' : est === 'TRABAJANDO' ? 'codigo' : 'quieto';
+    for (const p of pu.monitores) {
+      modoPantalla(p, modo === 'quieto' ? 'codigo' : modo);
+      if (modo === 'codigo' && !REDUCIR) p.tex.offset.y -= p.vel * dt;
+    }
+    pu.marcador.visible = est === 'ESPERANDO' && (REDUCIR || Math.floor(t * 2.5) % 2 === 0);
+  }
+}
+
+// Globo de diálogo sobre la mesa cuando hay 2 o más sentados en reunión.
+const globoEl = document.createElement('div');
+globoEl.className = 'globo';
+const globo = new CSS2DObject(globoEl);
+globo.visible = false;
+function actualizarGlobo() {
+  if (!lugares.globo) return;
+  if (!globo.parent) { globo.position.copy(lugares.globo); escena.add(globo); }
+  const sentados = [...visuales.values()].filter((v) => modelo.agentes.get(v.id)?.estado === 'REUNION' && !v.ruta.length && v.destino?.pose === 'reunion');
+  globo.visible = sentados.length >= 2;
+  if (!globo.visible) return;
+  const ids = new Set(sentados.map((v) => v.id));
+  const ult = [...modelo.mensajes].reverse().find((m) => ids.has(m.de) && ids.has(m.a));
+  const nombre = ult ? (modelo.agentes.get(ult.de)?.nombre || '').split(' ').slice(-1)[0] : '';
+  const texto = ult ? `${nombre}: ${ult.texto}` : '…';
+  if (globoEl.textContent !== texto) globoEl.textContent = texto.length > 70 ? texto.slice(0, 68) + '…' : texto;
+}
+
+
+// =====================================================================
+// UI: ventana de diálogo, ficha, cola de aprobaciones, tablero y registro
+// =====================================================================
+const nombreDe = (id) => (id === 'usuario' ? 'TÚ' : modelo.agentes.get(id)?.nombre || String(id));
+let seleccionado = null;                    // id del agente con la ficha abierta
+const chat = { foco: null, cola: [], escribiendo: false };
+
+// Qué conversación muestra la ventana: la de un agente o la de un par (p. ej. CEO ↔ quien reporta).
+function enfocarChat(foco) {
+  chat.foco = foco;
+  chat.cola = [];
+  const t = foco.b ? `CHAT · ${nombreDe(foco.a)} / ${nombreDe(foco.b)}` : `CHAT · ${nombreDe(foco.a)}`;
+  $('d-titulo').textContent = t.toUpperCase();
+  $('chat').innerHTML = '';
+  modelo.mensajes.filter(enFoco).slice(-30).forEach((m) => $('chat').append(lineaChat(m, m.texto)));
+  $('chat').scrollTop = $('chat').scrollHeight;
+  $('dialogo').classList.remove('minimizado');
+  $('dialogo').hidden = false;
+}
+function enFoco(m) {
+  const f = chat.foco;
+  if (!f) return false;
+  return f.b ? (m.de === f.a && m.a === f.b) || (m.de === f.b && m.a === f.a) : m.de === f.a || m.a === f.a;
+}
+function lineaChat(m, texto) {
+  const p = document.createElement('p');
+  if (m.de === 'usuario') p.className = 'yo';
+  p.innerHTML = `<b>${esc(nombreDe(m.de))}:</b> <span></span>`;
+  p.lastChild.textContent = texto;
+  return p;
+}
+// Efecto máquina de escribir: los mensajes nuevos aparecen letra por letra, uno detrás de otro.
+function escribir(m) {
+  chat.cola.push(m);
+  if (chat.escribiendo) return;
+  chat.escribiendo = true;
+  const siguiente = () => {
+    const msj = chat.cola.shift();
+    if (!msj) { chat.escribiendo = false; return; }
+    const p = lineaChat(msj, '');
+    p.lastChild.classList.add('cursor');
+    $('chat').append(p);
+    let i = 0;
+    const tic = () => {
+      p.lastChild.textContent = msj.texto.slice(0, ++i);
+      $('chat').scrollTop = $('chat').scrollHeight;
+      if (i < msj.texto.length) setTimeout(tic, REDUCIR ? 0 : CONFIG.velocidadTextoMs);
+      else { p.lastChild.classList.remove('cursor'); setTimeout(siguiente, 250); }
+    };
+    tic();
+  };
+  siguiente();
+}
+$('chat-form').addEventListener('submit', (ev) => {
+  ev.preventDefault();
+  const texto = $('chat-input').value.trim();
+  if (!texto) return;
+  const id = seleccionado || (chat.foco && !chat.foco.b ? chat.foco.a : null);
+  if (!id) { escribir({ de: 'usuario', a: '', texto: 'Selecciona un agente (clic o teclas 1–9) para escribirle.' }); return; }
+  $('chat-input').value = '';
+  if (!chat.foco || chat.foco.b || chat.foco.a !== id) enfocarChat({ a: id });
+  registrarMensaje({ de: 'usuario', a: id, texto });
+  fuente.enviarMensaje(id, texto);
+});
+$('d-min').addEventListener('click', () => $('dialogo').classList.toggle('minimizado'));
+$('d-max').addEventListener('click', () => $('dialogo').classList.toggle('grande'));
+$('d-cerrar').addEventListener('click', () => { $('dialogo').hidden = true; });
+// La ventana se puede arrastrar desde la barra de título.
+{
+  let arrastre = null;
+  $('dialogo').querySelector('.barra').addEventListener('pointerdown', (e) => {
+    if (e.target.closest('button')) return;
+    const r = $('dialogo').getBoundingClientRect();
+    arrastre = { dx: e.clientX - r.left, dy: e.clientY - r.top };
+    e.target.setPointerCapture(e.pointerId);
+  });
+  addEventListener('pointermove', (e) => {
+    if (!arrastre) return;
+    $('dialogo').style.left = `${Math.max(0, Math.min(innerWidth - 120, e.clientX - arrastre.dx))}px`;
+    $('dialogo').style.top = `${Math.max(0, Math.min(innerHeight - 40, e.clientY - arrastre.dy))}px`;
+  });
+  addEventListener('pointerup', () => { arrastre = null; });
+}
+
+// Ficha del agente.
+function seleccionar(id) {
+  if (!modelo.agentes.has(id)) return;
+  seleccionado = id;
+  $('cola').hidden = true;
+  $('ficha').hidden = false;
+  enfocarChat({ a: id });
+  pintarFicha();
+}
+function cerrarFicha() { seleccionado = null; $('ficha').hidden = true; }
+function pintarFicha() {
+  const ag = seleccionado && modelo.agentes.get(seleccionado);
+  if (!ag) { cerrarFicha(); return; }
+  const e = CONFIG.estados[ag.estado];
+  $('f-nombre').textContent = ag.nombre.toUpperCase();
+  $('f-rol').textContent = ag.rol;
+  $('f-estado').innerHTML = `<span style="color:${e.color}">${e.texto}</span>`;
+  $('f-tiempo').textContent = duracion((Date.now() - ag.desde) / 1000);
+  $('f-tarea').textContent = ag.tarea || '—';
+  $('f-proyecto').textContent = ag.proyecto || '—';
+  const llenos = Math.round((ag.progreso || 0) / 5);
+  $('f-progreso').innerHTML = Array.from({ length: 20 }, (_, i) => `<i class="${i < llenos ? 'on' : ''}"></i>`).join('');
+  $('f-progreso').title = `${Math.round(ag.progreso || 0)} %`;
+  $('f-l-progreso').textContent = `${fuente?.textos?.ficha?.progreso || 'Progreso'}: ${new Intl.NumberFormat('es-CL', { maximumFractionDigits: 2 }).format(ag.progreso || 0)} %`;
+  // Con datos de Moni-D la oficina solo mira: no hay acciones que aprobar o rechazar.
+  $('f-acciones').hidden = !!fuente?.soloLectura;
+  $('f-nota').hidden = !fuente?.soloLectura;
+  const esCeo = definicionDe(ag).tipo === 'ceo';
+  $('f-aprobar').disabled = $('f-rechazar').disabled = ag.estado !== 'ESPERANDO';
+  $('f-reunion').disabled = esCeo || ag.estado === 'REUNION';
+  $('f-mensajes').innerHTML = ag.mensajes.slice(-10).reverse()
+    .map((m) => `<li>${hora(m.ts)} <b>${esc(nombreDe(m.de))} → ${esc(nombreDe(m.a))}:</b> ${esc(m.texto)}</li>`).join('') || '<li>Sin mensajes.</li>';
+}
+const accion = (id, tipo) => { fuente.accion(id, tipo); registrarEvento(id, `acción manual: ${tipo}`); };
+$('f-aprobar').addEventListener('click', () => accion(seleccionado, 'aprobar'));
+$('f-rechazar').addEventListener('click', () => accion(seleccionado, 'rechazar'));
+$('f-reunion').addEventListener('click', () => accion(seleccionado, 'reunion'));
+$('f-cerrar').addEventListener('click', cerrarFicha);
+
+// Cola de aprobaciones (clic en el CEO cuando tiene "!").
+function abrirCola() { cerrarFicha(); $('cola').hidden = false; pintarCola(); }
+function pintarCola() {
+  if ($('cola').hidden) return;
+  const lista = [...modelo.agentes.values()].filter((a) => a.estado === 'ESPERANDO');
+  $('c-lista').innerHTML = lista.length ? lista.map((a) => `<li><span><b>${esc(a.nombre)}</b><br>${esc(a.tarea)} · ${Math.round(a.progreso)} % · hace ${duracion((Date.now() - a.desde) / 1000)}</span>
+    ${fuente?.soloLectura ? '' : `<span class="acciones" style="margin:0"><button data-id="${esc(a.id)}" data-accion="aprobar">APROBAR</button><button data-id="${esc(a.id)}" data-accion="rechazar">RECHAZAR</button></span>`}</li>`).join('')
+    : `<li>${fuente?.soloLectura ? 'No hay servicios con advertencia.' : 'No hay tareas esperando aprobación.'}</li>`;
+}
+$('c-lista').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-accion]');
+  if (b) accion(b.dataset.id, b.dataset.accion);
+});
+$('c-cerrar').addEventListener('click', () => { $('cola').hidden = true; });
+
+// Tablero de control y registro.
+function pintarTablero() {
+  const ags = [...modelo.agentes.values()];
+  const errores = ags.filter((a) => a.estado === 'ERROR').length, esperando = ags.filter((a) => a.estado === 'ESPERANDO').length;
+  $('t-activos').textContent = ags.filter((a) => a.estado !== 'INACTIVO' && a.estado !== 'ERROR').length;
+  $('t-proyectos').textContent = modelo.proyectos;
+  $('t-cola').textContent = modelo.tareasEnCola;
+  $('t-esperando').textContent = esperando;
+  const estado = fuente?.error || (ags.length && errores >= ags.length / 2) ? 'CAIDO' : errores || esperando >= 3 ? 'DEGRADADO' : 'OPERATIVO';
+  $('t-estado').textContent = estado === 'CAIDO' ? 'CAÍDO' : estado;
+  $('t-estado').className = estado;
+  const f = $('fuente');
+  f.textContent = fuente?.error || fuente?.etiqueta || '';
+  f.className = `insignia ${fuente?.error ? 'error' : fuente?.tipo === 'mock' ? 'sim' : 'vivo'}`;
+}
+let registroSucio = true;
+function pintarRegistro() {
+  if (!registroSucio) return;
+  registroSucio = false;
+  $('eventos').innerHTML = modelo.eventos.slice(0, 40)
+    .map((e) => `<li><time>${hora(e.ts)}</time> · ${esc(nombreDe(e.agente))} · ${esc(e.texto)}</li>`).join('');
+}
+const alternarRegistro = () => {
+  const cerrado = $('registro').classList.toggle('cerrado');
+  $('r-flecha').textContent = cerrado ? '▸' : '▾';
+  $('r-titulo').setAttribute('aria-expanded', String(!cerrado));
+};
+$('r-titulo').addEventListener('click', alternarRegistro);
+$('r-titulo').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); alternarRegistro(); } });
+
+// =====================================================================
+// INTERACCIÓN: hover con contorno, clic, zoom, paneo y atajos
+// =====================================================================
+const resaltado = new THREE.LineSegments(new THREE.EdgesGeometry(GEO_CAJA), new THREE.LineBasicMaterial({ color: '#5ff3ff' }));
+resaltado.visible = false;
+escena.add(resaltado);
+const raycaster = new THREE.Raycaster();
+const puntero = new THREE.Vector2();
+let punteroMovido = false, hover = null, px = 0, py = 0;
+const lienzo = renderer.domElement;
+lienzo.addEventListener('pointermove', (e) => {
+  px = e.clientX; py = e.clientY; punteroMovido = true;
+  puntero.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+});
+lienzo.addEventListener('pointerleave', () => { hover = null; $('tip').hidden = true; resaltado.visible = false; });
+function buscarHover() {
+  if (!punteroMovido) return;
+  punteroMovido = false;
+  raycaster.setFromCamera(puntero, camara);
+  const objetos = [...[...visuales.values()].map((v) => v.hit), ...golpeablesPuesto];
+  const h = raycaster.intersectObjects(objetos, false)[0];
+  hover = h ? h.object.userData : null;
+  filtrarPlacas();
+  lienzo.style.cursor = hover ? 'pointer' : arrastre.activo ? 'grabbing' : '';
+  pintarTooltip();
+}
+function duenoDe(idPuesto) { return [...visuales.values()].find((v) => v.puesto.id === idPuesto); }
+function pintarTooltip() {
+  const tip = $('tip');
+  if (!hover) { tip.hidden = true; resaltado.visible = false; return; }
+  const v = hover.tipo === 'agente' ? visuales.get(hover.id) : duenoDe(hover.id);
+  const ag = v && modelo.agentes.get(v.id);
+  const lugar = hover.tipo === 'puesto' ? (hover.id === 'ceo' ? 'Oficina del director' : hover.id === 'pizarra' ? 'Zona pizarra'
+    : hover.id.startsWith('cub') ? `Cubículo ${hover.id.slice(3)}` : `Puesto ${hover.id.slice(1)}`) : '';
+  const tx = fuente?.textos?.ficha || {};
+  tip.innerHTML = ag ? `${lugar ? esc(lugar) + '<br>' : ''}<b>${esc(ag.nombre)}</b> · <span style="color:${CONFIG.estados[ag.estado].color}">${CONFIG.estados[ag.estado].texto}</span><br>
+    ${tx.tarea || 'Tarea'}: ${esc(ag.tarea || '—')}<br>${tx.progreso || 'Progreso'}: ${new Intl.NumberFormat('es-CL', { maximumFractionDigits: 2 }).format(ag.progreso || 0)} %`
+    : `${esc(lugar)}<br>Sin asignar`;
+  tip.hidden = false;
+  tip.style.transform = `translate(${Math.min(px + 16, innerWidth - tip.offsetWidth - 8)}px, ${Math.min(py + 16, innerHeight - tip.offsetHeight - 8)}px)`;
+  resaltado.visible = true;
+  if (hover.tipo === 'agente') { resaltado.scale.set(0.8, 1.4, 0.8); resaltado.position.set(v.p.raiz.position.x, 0.7, v.p.raiz.position.z); }
+  else { const [x0, z0, x1, z1] = hover.caja; resaltado.scale.set(x1 - x0, 1.3, z1 - z0); resaltado.position.set((mx(x0) + mx(x1)) / 2, 0.65, (mz(z0) + mz(z1)) / 2); }
+}
+
+// Paneo arrastrando y zoom con la rueda; la cámara no rota.
+const arrastre = { activo: false, x: 0, y: 0, movio: false };
+lienzo.addEventListener('pointerdown', (e) => { arrastre.activo = true; arrastre.movio = false; arrastre.x = e.clientX; arrastre.y = e.clientY; lienzo.setPointerCapture(e.pointerId); });
+lienzo.addEventListener('pointermove', (e) => {
+  if (!arrastre.activo) return;
+  const dx = e.clientX - arrastre.x, dy = e.clientY - arrastre.y;
+  if (!arrastre.movio && Math.hypot(dx, dy) < 5) return;
+  arrastre.movio = true;
+  arrastre.x = e.clientX; arrastre.y = e.clientY;
+  const u = (camara.right - camara.left) / camara.zoom / innerWidth;
+  const der = new THREE.Vector3(Math.cos(AZIMUT), 0, -Math.sin(AZIMUT));
+  const arriba = new THREE.Vector3(-Math.sin(AZIMUT), 0, -Math.cos(AZIMUT));
+  mira.addScaledVector(der, -dx * u).addScaledVector(arriba, dy * u / Math.sin(ELEVACION));
+  mira.x = THREE.MathUtils.clamp(mira.x, -W / 2, W / 2);
+  mira.z = THREE.MathUtils.clamp(mira.z, -L / 2, L / 2);
+  colocarCamara();
+});
+lienzo.addEventListener('pointerup', () => {
+  if (arrastre.activo && !arrastre.movio && hover) {
+    const id = hover.tipo === 'agente' ? hover.id : duenoDe(hover.id)?.id;
+    const esCeo = id && definicionDe(modelo.agentes.get(id)).tipo === 'ceo';
+    if (esCeo && [...modelo.agentes.values()].some((a) => a.estado === 'ESPERANDO')) abrirCola(); else if (id) seleccionar(id);
+  }
+  arrastre.activo = false;
+});
+lienzo.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  zoom = THREE.MathUtils.clamp(zoom * (e.deltaY < 0 ? 1.12 : 1 / 1.12), 0.6, 3.2);
+  camara.zoom = zoom;
+  camara.updateProjectionMatrix();
+}, { passive: false });
+
+function alternarPausa() { pausado = !pausado; $('pausa').hidden = !pausado; }
+addEventListener('keydown', (e) => {
+  if (e.target.closest?.('input, textarea')) { if (e.key === 'Escape') e.target.blur(); return; }
+  if (e.code === 'Space') { if (e.target.closest?.('button')) return; e.preventDefault(); alternarPausa(); }
+  else if (e.key === 'Escape') { cerrarFicha(); $('cola').hidden = true; }
+  else if (/^[1-9]$/.test(e.key)) { const ag = [...modelo.agentes.values()][Number(e.key) - 1]; if (ag) seleccionar(ag.id); }
+});
+
+// =====================================================================
+// LOOP
+// =====================================================================
+bus.addEventListener('agente-nuevo', (e) => crearVisual(e.detail));
+bus.addEventListener('agente-fuera', (e) => quitarVisual(e.detail));
+bus.addEventListener('estado', ({ detail: { ag } }) => {
+  const v = visuales.get(ag.id);
+  if (v) { pintarPlaca(v); replanificar(v); }
+  // Al reportar se abre la conversación entre el agente y el CEO (si el usuario no está mirando a otro).
+  const ceo = [...modelo.agentes.values()].find((a) => definicionDe(a).tipo === 'ceo');
+  if (ag.estado === 'REPORTANDO' && ceo && !seleccionado) enfocarChat({ a: ceo.id, b: ag.id });
+});
+bus.addEventListener('mensaje', (e) => { if (enFoco(e.detail)) escribir(e.detail); });
+bus.addEventListener('evento', () => { registroSucio = true; });
+
+let t = 0, ultimo = performance.now(), ultimoHud = 0, ultimoLed = 0, cuadros = 0, ultimoFps = 0, fps = 0;
+function cuadro(ahora) {
+  requestAnimationFrame(cuadro);
+  const dt = Math.min(0.05, (ahora - ultimo) / 1000);
+  ultimo = ahora;
+  if (!pausado) {
+    t += dt;
+    for (const v of visuales.values()) { moverAgente(v, dt); animarAgente(v, t); }
+    actualizarPuestos(t, dt);
+    if (ahora - ultimoLed > 220 && !REDUCIR) { ultimoLed = ahora; parpadearLeds(); }
+  }
+  buscarHover();
+  if (hover && hover.tipo === 'agente') pintarTooltip();
+  composer.render();
+  etiquetador.render(escena, camara);
+  if (ahora - ultimoHud > 400) {
+    ultimoHud = ahora;
+    filtrarPlacas();
+    actualizarGlobo();
+    pintarTablero();
+    pintarRegistro();
+    if (seleccionado) pintarFicha();
+    pintarCola();
+  }
+  cuadros++;
+  if (ahora - ultimoFps > 1000) {
+    fps = Math.round(cuadros * 1000 / (ahora - ultimoFps));
+    cuadros = 0; ultimoFps = ahora;
+    if (DEBUG) $('debug').textContent = `${fps} fps · ${renderer.info.render.calls} dibujos · ${visuales.size} agentes · píxel ${CONFIG.pixelSize}`;
+  }
+}
+
+// Rótulos selectivos: con más de 10 agentes solo se ven fijas las placas del director y de quien no está
+// trabajando normal; las demás aparecen al pasar el puntero o al seleccionar al agente.
+function filtrarPlacas() {
+  const muchos = visuales.size > 10;
+  for (const v of visuales.values()) {
+    const ag = modelo.agentes.get(v.id);
+    const visible = !muchos || v.def.tipo === 'ceo' || ag?.estado !== 'TRABAJANDO' || v.id === seleccionado || (hover?.tipo === 'agente' && hover.id === v.id);
+    v.el.classList.toggle('oculta', !visible);
+  }
+}
+
+// Textos y colores propios de la fuente (con Moni-D: OPERATIVO, CAÍDO, ADVERTENCIA…).
+function aplicarTextos(tx) {
+  if (!tx) return;
+  for (const [k, t] of Object.entries(tx.estados || {})) CONFIG.estados[k].texto = t;
+  for (const [k, c] of Object.entries(tx.colores || {})) { CONFIG.estados[k].color = c; document.documentElement.style.setProperty(`--${k}`, c); }
+  MAT_MARCA.color.set(CONFIG.estados.ESPERANDO.color);
+  if (tx.titulo) { $('cabecera').querySelector('h1').textContent = tx.titulo; document.title = tx.titulo; }
+  if (tx.tablero) document.querySelectorAll('#tablero dt').forEach((dt, i) => { if (tx.tablero[i]) dt.textContent = tx.tablero[i]; });
+  if (tx.ficha?.tarea) $('f-l-tarea').textContent = tx.ficha.tarea;
+  if (tx.ficha?.proyecto) $('f-l-proyecto').textContent = tx.ficha.proyecto;
+  if (tx.cola) $('c-titulo').textContent = tx.cola;
+  if (tx.placeholder) $('chat-input').placeholder = tx.placeholder;
+}
+
+$('debug').hidden = !DEBUG;
+if (location.protocol.startsWith('http')) $('volver').hidden = false;     // servida desde Moni-D: enlace de vuelta
+fuente = await elegirFuente();
+aplicarTextos(fuente.textos);
+// Primero se lee el estado para saber cuántos escritorios hacen falta y armar la planta.
+let inicial = null;
+try { inicial = await fuente.fetchEstado(); } catch (e) { fuente.error = 'SIN RESPUESTA'; console.warn(e.message); }
+construirOficina(Math.max(1, (inicial?.agentes || []).filter((a) => necesitaEscritorio(definicionDe(a))).length));
+calcularCasillasLibres();
+colocarCamara();
+ajustarTamano();
+fuente.iniciar({ onDatos: aplicarEstado, onMensaje: registrarMensaje }, inicial);
+// El chat parte mostrando al director: a él le llegan los reportes, errores y avisos.
+const director = [...modelo.agentes.values()].find((a) => definicionDe(a).tipo === 'ceo') || [...modelo.agentes.values()][0];
+if (director) enfocarChat({ a: director.id });
+window.oficina = { CONFIG, modelo, fetchEstado, conectarWebSocket, aplicarEstado, registrarMensaje, seleccionar, fuente };
+requestAnimationFrame(cuadro);
+
+</script>
+</body>
+</html>

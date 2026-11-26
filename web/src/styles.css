@@ -221,6 +221,12 @@ body::before {
   color: var(--text);
 }
 
+a.tab-btn {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
 .tab-btn.active {
   background: linear-gradient(120deg, #0f172a, #0f766e);
   color: #f8fafc;

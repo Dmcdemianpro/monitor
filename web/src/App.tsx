@@ -1618,6 +1618,13 @@ export default function App() {
             <button className="tab-btn" onClick={() => navigateTo('monitor_tv')}>
               Monitor TV
             </button>
+            {/* Vistas 3D autocontenidas (public/vigilante.html y public/oficina-agentes.html): se abren como páginas propias. */}
+            <a className="tab-btn" href="/vigilante.html">
+              Vigilante 3D
+            </a>
+            <a className="tab-btn" href="/oficina-agentes.html">
+              Oficina IA
+            </a>
             <button
               className={`tab-btn ${view === 'dashboard' ? 'active' : ''}`}
               onClick={() => navigateTo('dashboard')}

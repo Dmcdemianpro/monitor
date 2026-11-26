@@ -1,0 +1,1685 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Moni-D · Vigilante</title>
+<link rel="icon" href="data:,">
+<style>
+:root {
+  --fondo: #060a12; --panel: rgba(9, 14, 24, 0.86); --panel-solido: #0a101b;
+  --borde: rgba(150, 175, 210, 0.16); --borde-fuerte: rgba(150, 175, 210, 0.34);
+  --tinta: #e8eef6; --tinta2: #aab7c8; --tenue: #7a889c; --acento: #9cc4ff;
+  /* Los colores de estado se reemplazan al arrancar con los de CONFIG.colores. */
+  --ok: #7fd6a0; --warn: #f2b33d; --crit: #ff5252; --off: #8a94a3;
+  --mono: "Cascadia Mono", "JetBrains Mono", Consolas, ui-monospace, monospace;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--fondo); color: var(--tinta);
+  font: 14px/1.4 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
+.mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+#escena { position: fixed; inset: 0; }
+#escena canvas { display: block; outline: none; }
+#etiquetas { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+
+.punto { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex: none; }
+.punto.ok { background: var(--ok); } .punto.warn { background: var(--warn); }
+.punto.crit { background: var(--crit); } .punto.off { background: var(--off); }
+
+/* Rótulos de los corrales */
+.etq-corral { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; gap: 2px;
+  white-space: nowrap; text-shadow: 0 1px 8px #000, 0 0 2px #000; }
+.etq-corral b { font-size: 13px; font-weight: 650; letter-spacing: 0.08em; }
+.etq-corral span { display: flex; gap: 9px; font: 12px var(--mono); color: var(--tinta2); }
+.etq-corral span em { font-style: normal; display: inline-flex; align-items: center; gap: 4px; }
+
+/* Barra superior */
+#barra { position: fixed; top: 0; left: 0; right: 0; z-index: 3; display: grid; grid-template-columns: 1fr auto 1fr;
+  align-items: start; gap: 20px; padding: 14px 18px 30px; background: linear-gradient(rgba(6, 10, 18, 0.94) 55%, transparent);
+  pointer-events: none; }
+#barra > * { pointer-events: auto; }
+.marca { display: flex; gap: 12px; align-items: flex-start; min-width: 0; }
+.marca h1 { margin: 0; font-size: 22px; font-weight: 650; letter-spacing: -0.01em; }
+.marca .sub { display: flex; gap: 10px; align-items: center; margin-top: 6px; flex-wrap: wrap; }
+#volver { margin-top: 3px; padding: 4px 10px; border: 1px solid var(--borde); border-radius: 8px; color: var(--tinta2);
+  text-decoration: none; font-size: 13px; }
+#volver:hover { color: var(--tinta); border-color: var(--acento); }
+.insignia { padding: 3px 10px; border-radius: 999px; border: 1px solid var(--borde); font-size: 12px; font-weight: 600; letter-spacing: 0.04em; }
+.insignia.vivo { border-color: color-mix(in srgb, var(--ok) 55%, transparent); }
+.insignia.sim { border-color: var(--warn); background: color-mix(in srgb, var(--warn) 14%, transparent); }
+.insignia.error { border-color: var(--crit); background: color-mix(in srgb, var(--crit) 16%, transparent); }
+#frescura { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--tinta2); }
+.kpis { display: flex; gap: 8px; }
+.kpi { min-width: 88px; padding: 8px 13px; border-radius: 12px; background: var(--panel); border: 1px solid var(--borde); }
+.kpi span { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--tinta2); white-space: nowrap; }
+.kpi strong { display: block; font: 600 26px/1.15 var(--mono); font-variant-numeric: tabular-nums; }
+.kpi.alerta { border-color: var(--crit); }
+.reloj { justify-self: end; text-align: right; }
+#reloj { font: 600 30px/1 var(--mono); }
+#fecha { margin-top: 6px; font-size: 13px; color: var(--tinta2); }
+
+/* Columna derecha: alertas en vivo y panel de detalle */
+#feed, #panel { position: fixed; top: 112px; right: 16px; bottom: 16px; width: 340px; z-index: 2; display: flex; flex-direction: column;
+  overflow: hidden; border-radius: 14px; border: 1px solid var(--borde); background: var(--panel); }
+#panel { z-index: 4; background: var(--panel-solido); }
+.titulo-col { margin: 0; padding: 14px 16px 10px; display: flex; justify-content: space-between; align-items: baseline;
+  font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--tenue); }
+.titulo-col small { font-size: 11px; letter-spacing: 0.02em; text-transform: none; }
+#eventos { list-style: none; margin: 0; padding: 0 8px 8px; overflow-y: auto; flex: 1; }
+#eventos li { display: grid; grid-template-columns: auto 1fr; gap: 1px 10px; padding: 7px 8px; border-radius: 8px; cursor: pointer; }
+#eventos li:hover, #eventos li:focus-visible { background: rgba(156, 196, 255, 0.09); outline: none; }
+#eventos time { grid-row: span 2; padding-top: 2px; font: 12px var(--mono); color: var(--tenue); }
+#eventos .nom { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.trans { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--tinta2); }
+#eventos li.historico { opacity: 0.6; }
+.vacio { padding: 10px 16px; color: var(--tenue); }
+.p-cab { display: flex; justify-content: space-between; gap: 10px; padding: 16px 16px 6px; }
+#p-nombre { font-size: 18px; font-weight: 650; word-break: break-word; }
+#p-sub { margin-top: 2px; font-size: 13px; color: var(--tinta2); }
+.cerrar { width: 32px; height: 32px; padding: 0; flex: none; font-size: 18px; line-height: 1; }
+.p-cuerpo { flex: 1; overflow-y: auto; padding: 4px 16px 16px; }
+.pildora { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--borde);
+  font-size: 13px; font-weight: 600; }
+dl.metricas { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; margin: 14px 0 16px; }
+dl.metricas dt { color: var(--tinta2); }
+dl.metricas dd { margin: 0; text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+dl.metricas dd.texto { font-family: inherit; max-width: 190px; word-break: break-word; }
+.p-sec { margin: 14px 0 6px; font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--tenue); }
+#p-spark { display: block; width: 100%; height: 86px; }
+#p-spark-ley { margin-top: 4px; font: 12px var(--mono); color: var(--tinta2); }
+#p-eventos { list-style: none; margin: 6px 0 0; padding: 0; font-size: 13px; }
+#p-eventos li { display: flex; gap: 10px; padding: 5px 0; border-bottom: 1px solid var(--borde); }
+#p-eventos time { font: 12px var(--mono); color: var(--tenue); padding-top: 1px; }
+
+/* Controles */
+#controles { position: fixed; left: 16px; bottom: 16px; z-index: 2; max-width: calc(100vw - 390px); display: flex; flex-direction: column; gap: 8px; }
+.fila { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.sep { width: 1px; height: 24px; background: var(--borde-fuerte); margin: 0 2px; }
+button, select, input { font: inherit; color: var(--tinta); background: var(--panel); border: 1px solid var(--borde); border-radius: 9px; padding: 7px 12px; }
+button { cursor: pointer; }
+button:hover { border-color: var(--borde-fuerte); }
+button[aria-pressed="true"] { border-color: var(--acento); background: rgba(156, 196, 255, 0.15); }
+button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+select option { background: var(--panel-solido); }
+.chip { display: inline-flex; align-items: center; gap: 7px; }
+.chip[aria-pressed="false"] { opacity: 0.45; }
+.chip .n { font-family: var(--mono); color: var(--tinta2); }
+input[type="search"] { width: 220px; }
+#mostrando { font-size: 12px; color: var(--tenue); }
+.atajos { font-size: 12px; color: var(--tenue); }
+kbd { margin: 0 3px 0 8px; padding: 1px 5px; border: 1px solid var(--borde-fuerte); border-radius: 4px; font: 11px var(--mono); color: var(--tinta2); }
+kbd:first-child { margin-left: 0; }
+
+#tip { position: fixed; left: 0; top: 0; z-index: 6; min-width: 230px; max-width: 300px; padding: 10px 12px; border-radius: 10px;
+  border: 1px solid var(--borde-fuerte); background: rgba(9, 14, 24, 0.96); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5); pointer-events: none; }
+.tip-nom { font-weight: 650; margin-bottom: 6px; }
+#tip dl { display: grid; grid-template-columns: 1fr auto; gap: 3px 12px; margin: 8px 0 0; font-size: 13px; }
+#tip dt { color: var(--tinta2); } #tip dd { margin: 0; text-align: right; font-family: var(--mono); }
+#toast { position: fixed; left: 50%; bottom: 120px; z-index: 7; transform: translateX(-50%); padding: 9px 16px; border-radius: 10px;
+  border: 1px solid var(--borde-fuerte); background: var(--panel-solido); font-size: 14px; }
+#nota { position: fixed; left: 16px; top: 112px; z-index: 2; font-size: 12px; color: var(--tenue); }
+#debug { position: fixed; left: 16px; top: 132px; z-index: 5; font: 12px var(--mono); color: var(--warn); }
+#cargando, #aviso { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; padding: 40px; text-align: center;
+  font-size: 16px; color: var(--tinta2); background: var(--fondo); }
+@media (max-width: 1200px) {
+  .kpis { display: grid; grid-template-columns: repeat(3, auto); }
+  #feed, #panel { width: 290px; top: 150px; }
+  #controles { max-width: calc(100vw - 340px); }
+}
+</style>
+<!-- three.js 0.187.0 desde jsDelivr con versión fija. Cada módulo lleva su huella sha384:
+     si el CDN sirviera un archivo distinto del paquete publicado, el navegador no lo ejecuta. -->
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+  },
+  "integrity": {
+    "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.core.js": "sha384-drH6BueSlcvoXCwAqWkNJvXwu2Ax3mnGOmZnIXaomedIw+uXSP9Bf/XIUINgLUW+",
+    "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js": "sha384-T/E3B9AvPtLn5PKD7aTSFqizQcA4kHDfU0lub7u0fvM4w9BMGcSb3yI7r5LqMAMn",
+    "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/controls/OrbitControls.js": "sha384-ZVBN/wmVxgX0mUGjFJXakzzdZrAF4g4aHfKyusbjoF0WsVXSoGpeM/qRaVnXtaFo",
+    "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/postprocessing/EffectComposer.js": "sha384-9Rdp95mYHRj8gGxPz4TqkDaCUh8rd67b7V5slkjz7GA9uNXtykhptQdEPPOocbUn",
+    "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/postprocessing/MaskPass.js": "sha384-5MFlCMNYgjI2KQDXH12DjwyKtWiXRsrFMMGKIP3pCQemWtt1INLwPKwZDF0TEKG9",
+    "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/postprocessing/OutputPass.js": "sha384-3IFYrRLOw90S3gt5Xi3JVTJrETpklthjLSmnmeyqxQmh1knUIaGPwbRsk35kgNoW",
+    "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/postprocessing/Pass.js": "sha384-927X5fcqlqKPsXZV1w3tv5BZx797OXX3D/TDJk0FHwJd12z58B5aqS77g5LZoprI",
+    "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/postprocessing/RenderPass.js": "sha384-uXlYrFHzQTAiW5xsJFs0kB/Pym7jA0qunZ+aS1V25CJ1MjaKbgNQv5SjoEzNoa4F",
+    "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/postprocessing/ShaderPass.js": "sha384-0DjIyth2/18aCmCo4x7GEOqSJTu3uNx5ptRg+rlkZ7zs9MlNfUXVEhbUuzVzglaG",
+    "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/postprocessing/UnrealBloomPass.js": "sha384-J699EvlO1FVuoaUhw+StnAgeSEEK6d2YjxWcmFt5WIQznsMXDgyfAY5Q4F7fhSgn",
+    "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/shaders/CopyShader.js": "sha384-Hxod3deUgRexb42wOr+7J8ySu/QNr1oXlCfY9bivrSKBseng+R34eirHq/Rvvxee",
+    "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/shaders/LuminosityHighPassShader.js": "sha384-pJrfb1+CmauCtIjocA5YIJaosvBlTpTYBJLn6km9pktlMGoyTXhviuXjgzV2jcns",
+    "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/shaders/OutputShader.js": "sha384-7B5u2okAR4bArb4emcYnTiZPFpV3wPNvV3ZY9xre0xp3cNKs2TeaYiOyMDa/bDAi"
+  }
+}
+</script>
+</head>
+<body>
+<div id="escena"></div>
+<div id="etiquetas"></div>
+
+<header id="barra">
+  <div class="marca">
+    <a id="volver" href="/" hidden>← Moni-D</a>
+    <div>
+      <h1>Vigilante</h1>
+      <div class="sub">
+        <span id="fuente" class="insignia">Conectando…</span>
+        <span id="frescura"><span class="punto off"></span>sin datos todavía</span>
+      </div>
+    </div>
+  </div>
+  <div class="kpis">
+    <div class="kpi"><span>Total</span><strong id="k-total">–</strong></div>
+    <div class="kpi"><span><i class="punto ok"></i>OK</span><strong id="k-OK">–</strong></div>
+    <div class="kpi"><span><i class="punto warn"></i>Advertencia</span><strong id="k-WARNING">–</strong></div>
+    <div class="kpi" id="kpi-crit"><span><i class="punto crit"></i>Crítico</span><strong id="k-CRITICAL">–</strong></div>
+    <div class="kpi"><span><i class="punto off"></i>Fuera de línea</span><strong id="k-OFFLINE">–</strong></div>
+    <div class="kpi" title="Entidades en OK o Advertencia sobre el total"><span>Disponibilidad</span><strong id="k-disp">–</strong></div>
+  </div>
+  <div class="reloj"><div id="reloj">--:--:--</div><div id="fecha"></div></div>
+</header>
+
+<aside id="feed" aria-label="Alertas en vivo">
+  <h2 class="titulo-col">Alertas en vivo <small>últimos 20 cambios de estado</small></h2>
+  <ol id="eventos"></ol>
+</aside>
+
+<aside id="panel" hidden aria-label="Detalle de la entidad">
+  <div class="p-cab">
+    <div><div id="p-nombre"></div><div id="p-sub"></div></div>
+    <button id="p-cerrar" class="cerrar" type="button" aria-label="Cerrar detalle">×</button>
+  </div>
+  <div class="p-cuerpo">
+    <div id="p-estado"></div>
+    <dl id="p-metricas" class="metricas"></dl>
+    <div class="p-sec" id="p-spark-titulo"></div>
+    <canvas id="p-spark"></canvas>
+    <div id="p-spark-ley"></div>
+    <div class="p-sec">Eventos de esta entidad</div>
+    <ol id="p-eventos"></ol>
+  </div>
+</aside>
+
+<div id="controles">
+  <div class="fila">
+    <button id="b-general" type="button">Vista general</button>
+    <button id="b-vigilante" type="button" aria-pressed="false">Vista del vigilante</button>
+    <span class="sep"></span>
+    <button id="b-barrido" type="button" aria-pressed="true">Barrido automático</button>
+    <button id="b-pausa" type="button" aria-pressed="false">Pausa</button>
+    <button id="b-lineas" type="button" aria-pressed="true">Líneas de latencia</button>
+  </div>
+  <div class="fila">
+    <span id="chips" class="fila"></span>
+    <select id="f-corral" aria-label="Filtrar por corral"><option value="">Todos los corrales</option></select>
+    <input id="f-buscar" type="search" placeholder="Buscar por nombre…" autocomplete="off" aria-label="Buscar por nombre">
+    <span id="mostrando"></span>
+  </div>
+  <div class="atajos"><kbd>F</kbd>crítico más reciente <kbd>R</kbd>reiniciar cámara <kbd>Espacio</kbd>pausa <kbd>Esc</kbd>deseleccionar</div>
+</div>
+
+<div id="tip" hidden></div>
+<div id="toast" hidden></div>
+<div id="nota" hidden></div>
+<div id="debug" hidden></div>
+<div id="cargando">Conectando con la fuente de datos…</div>
+<div id="aviso" hidden></div>
+
+<script>
+  // Si los módulos no cargan (sin acceso a jsDelivr o huella distinta), se avisa en vez de dejar la pantalla negra.
+  setTimeout(function () {
+    if (!window.__vigilanteListo) {
+      var a = document.getElementById('aviso');
+      a.innerHTML = 'No se pudo cargar Three.js desde cdn.jsdelivr.net.<br>Revise la conexión a internet de este equipo o la consola del navegador (F12).';
+      a.hidden = false;
+    }
+  }, 12000);
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+window.__vigilanteListo = true;
+
+// =====================================================================
+// CONFIG
+// =====================================================================
+const CONFIG = {
+  // 'auto': usa Moni-D si su API responde y, si no, el simulador.
+  // 'mock': siempre el simulador. 'moni-d': siempre Moni-D. 'websocket': usa wsUrl.
+  fuente: 'auto',
+  moniD: {
+    api: null,              // null = mismo equipo que esta página, puerto 4000
+    intervaloMs: 15000,     // cada cuánto se consulta la API (no subirlo: el pool de la BD es chico)
+    diasMetricas: 30,       // ventana de disponibilidad y latencia promedio
+    diasEventos: 7          // incidentes pasados que se cargan en el feed al abrir
+  },
+  wsUrl: '',
+  mock: {
+    entidades: 120,
+    intervaloMs: 2000,
+    corrales: ['HIS', 'IMAGENOLOGÍA', 'ABASTECIMIENTO', 'FARMACIA', 'TELEMEDICINA', 'TIC', 'SISTEMAS Y ARCHIVO', 'UNIDAD ARCHIVO'],
+    // probabilidad por entidad y por ciclo
+    prob: { pico: 0.0025, caida: 0.0008, offline: 0.0003, incidenteCorral: 0.006 }
+  },
+  staleSeconds: 30,         // sin datos por más de esto: el haz parpadea; al doble se apaga. Moni-D usa el de su /api/health.
+  umbrales: {
+    latenciaWarnMs: 150,    // sobre esto la entidad pasa a Advertencia
+    pruebasRecientes: 3,    // un fallo dentro de las últimas N pruebas también es Advertencia (se está recuperando)
+    cpuWarnPct: 90
+  },
+  sizeMetric: 'latencia',   // métrica que agranda la oveja: latencia | cpu | mensajesMin | fallos | disponibilidad
+  rangos: {
+    latencia: { min: 1, max: 600, log: true },
+    cpu: { min: 0, max: 100 },
+    mensajesMin: { min: 0, max: 600 },
+    fallos: { min: 0, max: 10 },
+    disponibilidad: { min: 95, max: 100, invertir: true }
+  },
+  escalaOveja: { min: 0.85, max: 1.6 },
+  metricasClave: ['latencia', 'disponibilidad', 'fallos'],   // las 3 del tooltip
+  metricaSparkline: 'latencia',
+  colores: {
+    OK: '#7fd6a0', WARNING: '#f2b33d', CRITICAL: '#ff5252', OFFLINE: '#8a94a3',
+    filtrada: '#2b3442', haz: '#d6e6ff', cielo: '#060a12', luna: '#e4ecff'
+  },
+  barrido: { velocidad: 0.22, cicloCriticosSeg: 6 },   // rad/s; con varios críticos el haz los recorre
+  bloom: true,
+  bloomParams: { fuerza: 0.8, radio: 0.45, umbral: 0.6 },
+  lineasLatencia: 'auto',     // true | false | 'auto' (solo con 60 entidades o menos, para no saturar)
+  calidadAdaptativa: true,  // si no se sostiene fpsMinimo, apaga el bloom y luego baja la resolución
+  fpsMinimo: 30,
+  fpsMax: 60,
+  maxEventos: 300
+};
+
+// Parámetros por URL: ?fuente=mock&n=300&bloom=0&api=http://otro-equipo:4000&ws=wss://…&debug
+const qs = new URLSearchParams(location.search);
+if (qs.has('fuente')) CONFIG.fuente = qs.get('fuente');
+if (qs.has('n')) CONFIG.mock.entidades = Math.max(1, Math.min(2000, Number(qs.get('n')) || CONFIG.mock.entidades));
+if (qs.has('bloom')) CONFIG.bloom = qs.get('bloom') !== '0';
+if (qs.has('api')) CONFIG.moniD.api = qs.get('api');
+if (qs.has('ws')) { CONFIG.fuente = 'websocket'; CONFIG.wsUrl = qs.get('ws'); }
+const DEBUG = qs.has('debug');
+const REDUCIR = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const ESTADOS = ['OK', 'WARNING', 'CRITICAL', 'OFFLINE'];
+const NOMBRE = { OK: 'OK', WARNING: 'Advertencia', CRITICAL: 'Crítico', OFFLINE: 'Fuera de línea' };
+const CLASE = { OK: 'ok', WARNING: 'warn', CRITICAL: 'crit', OFFLINE: 'off' };
+const METRICAS = {
+  latencia: { etiqueta: 'Latencia', unidad: 'ms', dec: 0, nula: 'sin respuesta' },
+  latenciaProm: { etiqueta: 'Latencia promedio', unidad: 'ms', dec: 1 },
+  disponibilidad: { etiqueta: 'Disponibilidad', unidad: '%', dec: 2 },
+  fallos: { etiqueta: 'Fallos en 60 pruebas', unidad: '', dec: 0 },
+  cpu: { etiqueta: 'CPU', unidad: '%', dec: 0 },
+  mensajesMin: { etiqueta: 'Mensajes/min', unidad: '', dec: 0 }
+};
+// Los mismos colores en la escena y en el HUD.
+for (const k of ESTADOS) document.documentElement.style.setProperty(`--${CLASE[k]}`, CONFIG.colores[k]);
+
+// ---------- utilidades ----------
+const $ = (id) => document.getElementById(id);
+const TAU = Math.PI * 2;
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const sinTildes = (s) => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const fmtHora = new Intl.DateTimeFormat('es-CL', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+const fmtDiaHora = new Intl.DateTimeFormat('es-CL', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false });
+const fmtFecha = new Intl.DateTimeFormat('es-CL', { weekday: 'long', day: 'numeric', month: 'long' });
+const formatos = {};
+const fNum = (v, dec) => (formatos[dec] ||= new Intl.NumberFormat('es-CL', { maximumFractionDigits: dec })).format(v);
+const cuando = (ts) => { const d = new Date(ts); return d.toDateString() === new Date().toDateString() ? fmtHora.format(d) : fmtDiaHora.format(d); };
+function duracion(seg) {
+  seg = Math.max(0, seg);
+  if (seg < 60) return `${Math.round(seg)} s`;
+  const m = Math.floor(seg / 60);
+  const s = Math.round(seg % 60);
+  if (m < 60) return s ? `${m} min ${s} s` : `${m} min`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h} h ${m % 60} min`;
+  return `${Math.floor(h / 24)} d ${h % 24} h`;
+}
+function fmtMetrica(k, v) {
+  const m = METRICAS[k] || { unidad: '', dec: 1 };
+  if (v == null || Number.isNaN(v)) return m.nula || '—';
+  return `${fNum(v, m.dec)}${m.unidad ? ' ' + m.unidad : ''}`;
+}
+const pildora = (estado) => `<span class="pildora"><i class="punto ${CLASE[estado]}"></i>${NOMBRE[estado]}</span>`;
+const transicion = (de, a) => `<span class="trans"><i class="punto ${CLASE[de]}"></i>${NOMBRE[de]} → <i class="punto ${CLASE[a]}"></i>${NOMBRE[a]}</span>`;
+
+// =====================================================================
+// DATOS: modelo, simulador y capa adaptadora
+// Entidad: { id, nombre, grupo, estado, metricas: {...}, ts, historial?: (número|null)[], info?: {etiqueta: texto} }
+// =====================================================================
+const modelo = { entidades: new Map(), eventos: [], ultimoDato: 0, version: 0 };
+let pausado = false;
+let fuente = null;
+
+function registrarEvento(ev) {
+  modelo.eventos.unshift(ev);
+  if (modelo.eventos.length > CONFIG.maxEventos) modelo.eventos.length = CONFIG.maxEventos;
+  const e = modelo.entidades.get(ev.id);
+  if (e && ev.a === 'CRITICAL') e.criticoDesde = ev.ts;
+  hud.eventosCambiaron = true;
+}
+
+// Incorpora una lista de entidades. Solo genera un evento cuando cambia el estado.
+function ingerir(lista, { parcial = false } = {}) {
+  const vistos = new Set();
+  let cambioCorrales = false;
+  for (const d of lista) {
+    if (d == null || d.id == null) continue;
+    vistos.add(d.id);
+    let e = modelo.entidades.get(d.id);
+    if (!e) {
+      e = { id: d.id, nombre: d.nombre, grupo: d.grupo || 'SIN GRUPO', estado: d.estado, metricas: d.metricas || {},
+        ts: d.ts || Date.now(), info: d.info || null, historial: (d.historial || []).slice(-60),
+        criticoDesde: d.estado === 'CRITICAL' ? (d.ts || Date.now()) : 0 };
+      modelo.entidades.set(d.id, e);
+      cambioCorrales = true;
+      continue;
+    }
+    if (e.estado !== d.estado) registrarEvento({ ts: d.ts || Date.now(), id: e.id, nombre: d.nombre, de: e.estado, a: d.estado });
+    if (e.grupo !== (d.grupo || 'SIN GRUPO')) cambioCorrales = true;
+    e.nombre = d.nombre;
+    e.grupo = d.grupo || 'SIN GRUPO';
+    e.estado = d.estado;
+    if (d.metricas) e.metricas = d.metricas;
+    if (d.ts) e.ts = d.ts;
+    if (d.info) e.info = d.info;
+    if (d.historial) e.historial = d.historial.slice(-60);
+  }
+  if (!parcial) {
+    for (const id of [...modelo.entidades.keys()]) {
+      if (!vistos.has(id)) { modelo.entidades.delete(id); cambioCorrales = true; }
+    }
+  }
+  let max = 0;
+  for (const e of modelo.entidades.values()) if (e.ts > max) max = e.ts;
+  modelo.ultimoDato = max;
+  modelo.version++;
+  sincronizarRebaño(cambioCorrales);
+  $('cargando').hidden = true;
+}
+
+// Una entidad que llega de afuera se valida y, si no trae estado, se clasifica.
+function normalizarEntidad(d) {
+  const estado = ESTADOS.includes(String(d.estado).toUpperCase()) ? String(d.estado).toUpperCase() : clasificar(d.metricas || {}, {});
+  return { ...d, id: d.id, nombre: String(d.nombre ?? d.id), grupo: String(d.grupo ?? 'SIN GRUPO'), estado,
+    ts: typeof d.ts === 'number' ? d.ts : Date.parse(d.ts) || Date.now() };
+}
+
+// Regla única de estado, compartida por el simulador y Moni-D.
+function clasificar(m, { sinDatos = false, fallaActual = false, fallosRecientes = 0 }) {
+  if (sinDatos) return 'OFFLINE';
+  if (fallaActual) return 'CRITICAL';
+  if ((m.latencia != null && m.latencia > CONFIG.umbrales.latenciaWarnMs) || fallosRecientes > 0 ||
+      (m.cpu != null && m.cpu > CONFIG.umbrales.cpuWarnPct)) return 'WARNING';
+  return 'OK';
+}
+
+// ---------- simulador (mock) ----------
+function crearFuenteMock() {
+  const BASES = {
+    'HIS': ['HIS-API', 'HIS-WEB', 'MOTOR-HL7', 'AGENDA', 'FICHA-CLIN'],
+    'IMAGENOLOGÍA': ['PACS', 'RIS', 'DICOM-GW', 'VISOR', 'WORKLIST'],
+    'ABASTECIMIENTO': ['ERP', 'ERP-FRONT', 'BODEGA', 'COMPRAS'],
+    'FARMACIA': ['FARMA-DB', 'DISPENSADOR', 'RECETA-E'],
+    'TELEMEDICINA': ['TELE-WEB', 'VIDEO-GW', 'AGENDA-TELE'],
+    'TIC': ['DNS', 'PROXY', 'DIRECTORIO', 'CORREO', 'RESPALDO'],
+    'SISTEMAS Y ARCHIVO': ['OIE', 'SA-SIRH', 'MIRTH', 'SFTP'],
+    'UNIDAD ARCHIVO': ['TRAZA-DOC', 'ESCANEO', 'DB-ARCHIVO']
+  };
+  const PESOS = [1.4, 1.6, 1, 0.7, 0.7, 1.3, 1, 0.6];
+  const corrales = CONFIG.mock.corrales;
+  const sumaPesos = corrales.reduce((s, _, i) => s + (PESOS[i] ?? 1), 0);
+  const sims = [];
+  const azar = (a, b) => a + Math.random() * (b - a);
+  let id = 1;
+  corrales.forEach((g, i) => {
+    const cuantos = Math.max(1, Math.round(CONFIG.mock.entidades * (PESOS[i] ?? 1) / sumaPesos));
+    const bases = BASES[g] || ['SRV'];
+    for (let k = 0; k < cuantos && sims.length < CONFIG.mock.entidades; k++) {
+      const base = Math.exp(azar(Math.log(2), Math.log(60)));
+      const hist = Array.from({ length: 60 }, () => Math.round(base * Math.exp((Math.random() - 0.5) * 0.35)));
+      sims.push({ id: id++, nombre: `${bases[k % bases.length]}-${String(Math.floor(k / bases.length) + 1).padStart(2, '0')}`, grupo: g,
+        base, cpuBase: azar(8, 55), msgBase: azar(20, 320), modo: 'normal', resto: 0, hist, cpu: 0, msg: 0, ts: Date.now() });
+    }
+  });
+  let ciclo = 0;
+  // Unas anomalías al comenzar, para que se vea el comportamiento sin esperar.
+  const guion = { 2: ['caida', 0], 3: ['pico', 3], 4: ['pico', 7], 6: ['offline', 11] };
+
+  function paso() {
+    ciclo++;
+    const p = CONFIG.mock.prob;
+    if (guion[ciclo]) { const [modo, i] = guion[ciclo]; const s = sims[i % sims.length]; s.modo = modo; s.resto = modo === 'offline' ? 40 : 10; }
+    if (Math.random() < p.incidenteCorral) {        // problema de red en un corral: varias con latencia alta a la vez
+      const g = corrales[Math.floor(Math.random() * corrales.length)];
+      for (const s of sims) if (s.grupo === g && s.modo === 'normal' && Math.random() < 0.7) { s.modo = 'pico'; s.resto = 4 + Math.random() * 6; }
+    }
+    for (const s of sims) {
+      if (s.modo === 'normal') {
+        const r = Math.random();
+        if (r < p.caida) { s.modo = 'caida'; s.resto = 4 + Math.random() * 20; }
+        else if (r < p.caida + p.offline) { s.modo = 'offline'; s.resto = 15 + Math.random() * 40; }
+        else if (r < p.caida + p.offline + p.pico) { s.modo = 'pico'; s.resto = 3 + Math.random() * 6; }
+      } else if (--s.resto <= 0) {
+        if (s.modo === 'caida') { s.modo = 'recuperando'; s.resto = 3; } else s.modo = 'normal';
+      }
+      const ruido = Math.exp((Math.random() - 0.5) * 0.35);
+      let lat = s.base * ruido;
+      if (s.modo === 'pico') lat *= 5 + Math.random() * 6;
+      if (s.modo === 'recuperando') lat *= 2;
+      if (s.modo !== 'offline') {
+        s.hist.push(s.modo === 'caida' ? null : Math.round(lat));
+        if (s.hist.length > 60) s.hist.shift();
+        s.ts = Date.now();          // fuera de línea no reporta: su ts se queda quieto
+      }
+      s.cpu = clamp(s.cpuBase * ruido * (s.modo === 'pico' ? 1.7 : 1), 1, 100);
+      s.msg = s.modo === 'caida' || s.modo === 'offline' ? 0 : s.msgBase * ruido;
+    }
+  }
+  function lista() {
+    return sims.map((s) => {
+      const fallos = s.hist.filter((v) => v === null).length;
+      const recientes = s.hist.slice(-CONFIG.umbrales.pruebasRecientes, -1).filter((v) => v === null).length;
+      const ultimo = s.hist[s.hist.length - 1];
+      const metricas = { latencia: s.modo === 'offline' ? null : ultimo, disponibilidad: 100 * (1 - fallos / s.hist.length),
+        fallos, cpu: s.modo === 'offline' ? null : s.cpu, mensajesMin: s.modo === 'offline' ? null : s.msg };
+      const estado = clasificar(metricas, { sinDatos: s.modo === 'offline', fallaActual: s.modo === 'caida', fallosRecientes: recientes });
+      return { id: s.id, nombre: s.nombre, grupo: s.grupo, estado, metricas, ts: s.ts, historial: s.hist.slice(),
+        info: { 'Origen': 'Simulador' } };
+    });
+  }
+  return {
+    tipo: 'mock', etiqueta: 'SIMULACIÓN', staleSeconds: CONFIG.staleSeconds, error: null,
+    async fetchEstado() { return lista(); },
+    iniciar(onDatos) {
+      onDatos(lista());
+      setInterval(() => { if (!pausado) { paso(); onDatos(lista()); } }, CONFIG.mock.intervaloMs);
+    }
+  };
+}
+
+// ---------- adaptador Moni-D (API REST existente, solo lectura) ----------
+function crearFuenteMoniD() {
+  const api = CONFIG.moniD.api || `${location.protocol === 'https:' ? 'https:' : 'http:'}//${location.hostname || 'localhost'}:4000`;
+  const CRIT = { HIGH: 'Alta', MEDIUM: 'Media', LOW: 'Baja' };
+  const cache = new Map();           // id -> { lastCheckAt, checks: [] del más antiguo al más nuevo }
+  let metricas = new Map(), metricasEn = 0;
+
+  async function get(ruta, timeoutMs = 8000) {
+    const c = new AbortController();
+    const t = setTimeout(() => c.abort(), timeoutMs);
+    try {
+      const r = await fetch(api + ruta, { signal: c.signal });
+      // /api/health responde 503 a propósito cuando el monitoreo está atrasado: su cuerpo igual sirve.
+      if (!r.ok && !(ruta.startsWith('/api/health') && r.status === 503)) throw new Error(`${ruta}: HTTP ${r.status}`);
+      return await r.json();
+    } finally { clearTimeout(t); }
+  }
+  async function enParalelo(items, n, fn) {
+    const cola = [...items];
+    await Promise.all(Array.from({ length: Math.min(n, cola.length) }, async () => { while (cola.length) await fn(cola.shift()); }));
+  }
+  function aEntidad(n) {
+    const checks = cache.get(n.id)?.checks || [];
+    const m = metricas.get(n.id);
+    const ultimo = checks[checks.length - 1];
+    const ultimaFalla = [...checks].reverse().find((k) => k.status !== 'SUCCESS');
+    const ts = n.lastCheckAt ? Date.parse(n.lastCheckAt) : 0;
+    const limite = Math.max(900, n.checkIntervalSec * 3) * 1000;
+    const recientes = checks.slice(-CONFIG.umbrales.pruebasRecientes, -1).filter((k) => k.status !== 'SUCCESS').length;
+    const met = {
+      latencia: ultimo && ultimo.status === 'SUCCESS' ? Number(ultimo.latency_ms) : null,
+      disponibilidad: m?.uptimePct ?? null,
+      fallos: checks.filter((k) => k.status !== 'SUCCESS').length,
+      latenciaProm: m?.avgLatencyMs ?? null
+    };
+    const estado = !n.enabled ? 'OFFLINE' : clasificar(met, {
+      sinDatos: !n.lastCheckAt || Date.now() - ts > limite,
+      fallaActual: n.lastStatus === 'FAILURE',
+      fallosRecientes: recientes
+    });
+    const info = {
+      'Dirección': `${n.host}:${n.port}`,
+      'Grupo': n.groupName || '—',
+      'Criticidad': CRIT[n.criticality] || n.criticality,
+      'Prueba cada': duracion(n.checkIntervalSec),
+      'Métricas de': `últimos ${CONFIG.moniD.diasMetricas} días`
+    };
+    if (!n.enabled) info['Estado en Moni-D'] = 'Pausado';
+    if (ultimaFalla) info['Último error'] = `${ultimaFalla.error || 'sin respuesta'} (${cuando(Date.parse(ultimaFalla.checked_at))})`;
+    return { id: n.id, nombre: n.name, grupo: n.area || 'SIN ÁREA', estado, metricas: met, ts,
+      historial: checks.map((k) => (k.status === 'SUCCESS' ? Number(k.latency_ms) : null)), info };
+  }
+  const f = {
+    tipo: 'moni-d', etiqueta: 'EN VIVO · Moni-D', staleSeconds: 900, error: null,
+    async probar() { await get('/api/health', 3000); },
+    async fetchEstado() {
+      const [{ nodes }, salud] = await Promise.all([get('/api/nodes'), get('/api/health').catch(() => null)]);
+      if (salud?.staleAfterSec) f.staleSeconds = salud.staleAfterSec;
+      if (Date.now() - metricasEn > 5 * 60000) {
+        const r = await get(`/api/metrics/nodes?days=${CONFIG.moniD.diasMetricas}`).catch(() => null);
+        if (r) { metricas = new Map(r.metrics.map((x) => [x.nodeId, x])); metricasEn = Date.now(); }
+      }
+      // Historial: solo se piden las pruebas de los servicios que tuvieron una prueba nueva.
+      const pendientes = nodes.filter((n) => n.lastCheckAt && cache.get(n.id)?.lastCheckAt !== n.lastCheckAt);
+      await enParalelo(pendientes, 3, async (n) => {
+        const previo = cache.get(n.id);
+        const r = await get(`/api/nodes/${n.id}/checks?limit=${previo ? 10 : 60}`).catch(() => null);
+        if (!r) return;
+        const nuevos = r.checks.slice().reverse();
+        let lista = previo ? previo.checks : [];
+        const desde = lista.length ? Date.parse(lista[lista.length - 1].checked_at) : 0;
+        lista = lista.concat(nuevos.filter((k) => Date.parse(k.checked_at) > desde)).slice(-60);
+        cache.set(n.id, { lastCheckAt: n.lastCheckAt, checks: lista });
+      });
+      return nodes.map(aEntidad);
+    },
+    iniciar(onDatos) {
+      let primera = true;
+      const ciclo = async () => {
+        try {
+          const lista = await f.fetchEstado();
+          f.error = null;
+          onDatos(lista);
+          if (primera) { primera = false; sembrarIncidentes(); }
+        } catch (e) {
+          f.error = 'Moni-D sin respuesta';
+          console.warn('Moni-D:', e.message);
+        } finally { setTimeout(ciclo, CONFIG.moniD.intervaloMs); }
+      };
+      ciclo();
+    }
+  };
+  // Incidentes de los últimos días: el feed parte con la historia real en vez de vacío.
+  async function sembrarIncidentes() {
+    const r = await get(`/api/incidents?days=${CONFIG.moniD.diasEventos}`).catch(() => null);
+    if (!r) return;
+    const evs = [];
+    for (const i of r.incidents) {
+      evs.push({ ts: Date.parse(i.start_at), id: i.node_id, nombre: i.node_name, de: 'OK', a: 'CRITICAL', historico: true });
+      if (i.end_at) evs.push({ ts: Date.parse(i.end_at), id: i.node_id, nombre: i.node_name, de: 'CRITICAL', a: 'OK', historico: true });
+    }
+    modelo.eventos = modelo.eventos.concat(evs).sort((a, b) => b.ts - a.ts).slice(0, CONFIG.maxEventos);
+    hud.eventosCambiaron = true;
+  }
+  return f;
+}
+
+// ---------- adaptador WebSocket genérico ----------
+// Acepta: un arreglo de entidades (estado completo), { entidades: [...], parcial: true|false } o una entidad suelta.
+function abrirWebSocket(url, onDatos, onEstado) {
+  let intento = 0, ws, cerrado = false;
+  const abrir = () => {
+    ws = new WebSocket(url);
+    ws.onopen = () => { intento = 0; onEstado?.(null); };
+    ws.onmessage = (m) => {
+      try {
+        const d = JSON.parse(m.data);
+        const lista = Array.isArray(d) ? d : Array.isArray(d.entidades) ? d.entidades : [d];
+        const parcial = Array.isArray(d) ? false : Array.isArray(d.entidades) ? d.parcial === true : true;
+        onDatos(lista.map(normalizarEntidad), { parcial });
+      } catch (e) { console.warn('Mensaje WebSocket inválido:', e.message); }
+    };
+    ws.onclose = () => {
+      if (cerrado) return;
+      onEstado?.('WebSocket desconectado');
+      setTimeout(abrir, Math.min(30000, 1000 * 2 ** intento++));     // reintento con espera creciente
+    };
+  };
+  abrir();
+  return { cerrar() { cerrado = true; ws.close(); } };
+}
+function crearFuenteWebSocket(url) {
+  const f = {
+    tipo: 'websocket', etiqueta: 'EN VIVO · WebSocket', staleSeconds: CONFIG.staleSeconds, error: null,
+    async fetchEstado() { return [...modelo.entidades.values()]; },
+    iniciar(onDatos) { abrirWebSocket(url, onDatos, (err) => { f.error = err; }); }
+  };
+  return f;
+}
+
+// ---------- capa adaptadora: lo único que se toca para cambiar de fuente ----------
+async function fetchEstado() { return fuente.fetchEstado(); }
+function conectarWebSocket(url) { return abrirWebSocket(url, (lista, op) => ingerir(lista, op)); }
+async function elegirFuente() {
+  if (CONFIG.fuente === 'mock') return crearFuenteMock();
+  if (CONFIG.fuente === 'websocket' && CONFIG.wsUrl) return crearFuenteWebSocket(CONFIG.wsUrl);
+  const moni = crearFuenteMoniD();
+  if (CONFIG.fuente === 'moni-d') return moni;
+  try { await moni.probar(); return moni; } catch { return crearFuenteMock(); }
+}
+window.vigilante = { CONFIG, modelo, ingerir, fetchEstado, conectarWebSocket, enfocar: (id) => seleccionar(ovejas.get(id)) };   // para probar desde la consola
+
+// =====================================================================
+// ESCENA: pradera nocturna low-poly
+// =====================================================================
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+} catch (e) {
+  $('cargando').hidden = true;
+  $('aviso').textContent = 'Este navegador no tiene WebGL 2 disponible, así que la vista 3D no puede dibujarse.';
+  $('aviso').hidden = false;
+  throw e;
+}
+const calidad = { pr: Math.min(devicePixelRatio, 2), nivel: 0 };
+renderer.setPixelRatio(calidad.pr);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.3;
+$('escena').appendChild(renderer.domElement);
+
+const escena = new THREE.Scene();
+escena.background = new THREE.Color(CONFIG.colores.cielo);
+escena.fog = new THREE.FogExp2(CONFIG.colores.cielo, 0.0062);
+const camara = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.5, 900);
+
+escena.add(new THREE.HemisphereLight('#8aa2d6', '#14201a', 1.25));
+const dirLuna = new THREE.Vector3(-0.5, 0.55, -0.67).normalize();
+const luzLuna = new THREE.DirectionalLight('#c4d4ff', 1.9);
+luzLuna.position.copy(dirLuna).multiplyScalar(100);
+escena.add(luzLuna);
+
+function texturaRadial() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d');
+  const r = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  r.addColorStop(0, 'rgba(255,255,255,1)');
+  r.addColorStop(0.25, 'rgba(255,255,255,0.45)');
+  r.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = r;
+  g.fillRect(0, 0, 128, 128);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+const TEX_RADIAL = texturaRadial();
+const brillo = (color, escala, opacidad, conNiebla = true) => {
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: TEX_RADIAL, color, blending: THREE.AdditiveBlending,
+    depthWrite: false, transparent: true, opacity: opacidad, fog: conNiebla }));
+  s.scale.setScalar(escala);
+  return s;
+};
+
+// Luna y estrellas: sin niebla, muy lejos.
+const luna = new THREE.Mesh(new THREE.IcosahedronGeometry(9, 2), new THREE.MeshBasicMaterial({ color: CONFIG.colores.luna, fog: false }));
+luna.position.copy(dirLuna).multiplyScalar(420);
+escena.add(luna);
+const halo = brillo(CONFIG.colores.luna, 70, 0.28, false);
+halo.position.copy(luna.position);
+escena.add(halo);
+{
+  const n = 1400, p = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const u = Math.random() * TAU, v = Math.acos(1 - Math.random() * 0.95);
+    p.set([Math.sin(v) * Math.cos(u) * 600, Math.cos(v) * 600, Math.sin(v) * Math.sin(u) * 600], i * 3);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(p, 3));
+  escena.add(new THREE.Points(g, new THREE.PointsMaterial({ color: '#c8d6ff', size: 1.6, sizeAttenuation: false, fog: false, transparent: true, opacity: 0.8 })));
+}
+
+// ---------- terreno ----------
+const mundo = { corrales: [], porNombre: new Map(), R: 20, rmax: 6, radio: 60, listo: false };
+const relieve = (x, z) => 1.5 * Math.sin(x * 0.045 + 1.3) * Math.cos(z * 0.05) + 0.8 * Math.sin(x * 0.11 + z * 0.07) + 0.45 * Math.cos(z * 0.15 - x * 0.06);
+// Altura del suelo: plano junto a la torre, plano dentro de cada corral y colinas en el borde.
+function altura(x, z) {
+  const r = Math.hypot(x, z);
+  let h = relieve(x, z) * ss(5, 14, r);
+  for (const c of mundo.corrales) {
+    const d = Math.hypot(x - c.x, z - c.z);
+    if (d < c.r + 6) h += (c.h0 - h) * (1 - ss(c.r + 1, c.r + 6, d));
+  }
+  return h + ss(mundo.radio * 0.72, mundo.radio * 1.15, r) * 18;
+}
+let terreno = null, cercas = null;
+function construirTerreno() {
+  if (terreno) { escena.remove(terreno); terreno.geometry.dispose(); terreno.material.dispose(); }
+  const tam = mundo.radio * 2.8, seg = 170;
+  const g = new THREE.PlaneGeometry(tam, tam, seg, seg).rotateX(-Math.PI / 2);
+  const p = g.attributes.position;
+  const col = new Float32Array(p.count * 3);
+  const bajo = new THREE.Color('#1c2f29'), alto = new THREE.Color('#3f5e48'), pasto = new THREE.Color('#4a6e52'), c = new THREE.Color();
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), z = p.getZ(i), h = altura(x, z);
+    p.setY(i, h);
+    c.copy(bajo).lerp(alto, ss(-2.5, 3, h));
+    for (const k of mundo.corrales) if (Math.hypot(x - k.x, z - k.z) < k.r) { c.lerp(pasto, 0.55); break; }
+    col.set([c.r, c.g, c.b], i * 3);
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  g.computeVertexNormals();
+  terreno = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 1, metalness: 0 }));
+  escena.add(terreno);
+}
+
+// ---------- corrales: cerca baja y nombre flotando ----------
+function construirCercas() {
+  if (cercas) { escena.remove(cercas); cercas.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); }); }
+  cercas = new THREE.Group();
+  const postes = [], rieles = [];
+  for (const c of mundo.corrales) {
+    const n = Math.max(14, Math.round(TAU * c.r / 1.7));
+    for (let i = 0; i < n; i++) {
+      const a0 = i / n * TAU, a1 = (i + 1) / n * TAU;
+      const x0 = c.x + Math.cos(a0) * c.r, z0 = c.z + Math.sin(a0) * c.r;
+      const x1 = c.x + Math.cos(a1) * c.r, z1 = c.z + Math.sin(a1) * c.r;
+      postes.push([x0, altura(x0, z0), z0, a0]);
+      for (const hy of [0.34, 0.66]) rieles.push(x0, altura(x0, z0) + hy, z0, x1, altura(x1, z1) + hy, z1);
+    }
+  }
+  const im = new THREE.InstancedMesh(new THREE.BoxGeometry(0.13, 0.85, 0.13),
+    new THREE.MeshStandardMaterial({ color: '#5b4a3a', roughness: 1, flatShading: true }), postes.length);
+  const d = new THREE.Object3D();
+  postes.forEach(([x, y, z, a], i) => { d.position.set(x, y + 0.42, z); d.rotation.set(0, -a, 0); d.updateMatrix(); im.setMatrixAt(i, d.matrix); });
+  const lg = new THREE.BufferGeometry();
+  lg.setAttribute('position', new THREE.Float32BufferAttribute(rieles, 3));
+  cercas.add(im, new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: '#7a6650', transparent: true, opacity: 0.85 })));
+  escena.add(cercas);
+}
+
+function construirEtiquetas() {
+  $('etiquetas').innerHTML = '';
+  for (const c of mundo.corrales) {
+    c.etq = document.createElement('div');
+    c.etq.className = 'etq-corral';
+    c.etq.innerHTML = `<b>${esc(c.nombre)}</b><span></span>`;
+    // El nombre flota sobre el borde exterior del corral, así no tapa al rebaño.
+    const a = Math.atan2(c.z, c.x);
+    c.ancla = new THREE.Vector3(c.x + Math.cos(a) * (c.r + 0.6), c.h0 + 2.4, c.z + Math.sin(a) * (c.r + 0.6));
+    $('etiquetas').appendChild(c.etq);
+  }
+  const sel = $('f-corral'), actual = sel.value;
+  sel.innerHTML = '<option value="">Todos los corrales</option>' +
+    mundo.corrales.map((c) => `<option value="${esc(c.nombre)}">${esc(c.nombre)}</option>`).join('');
+  sel.value = mundo.porNombre.has(actual) ? actual : '';
+  filtros.corral = sel.value;
+}
+
+// Ubica los corrales en anillo alrededor de la torre, con radio según cuántas ovejas tiene cada uno.
+function reconstruirMundo() {
+  const conteo = new Map();
+  for (const e of modelo.entidades.values()) conteo.set(e.grupo, (conteo.get(e.grupo) || 0) + 1);
+  const nombres = [...conteo.keys()].sort((a, b) => a.localeCompare(b, 'es'));
+  const N = Math.max(1, nombres.length);
+  const antes = new Map(mundo.corrales.map((c) => [c.nombre, c]));
+  const cs = nombres.map((nombre) => ({ nombre, n: conteo.get(nombre), r: 3.4 + Math.sqrt(conteo.get(nombre)) * 1.25, ovejas: [] }));
+  let R = 0;
+  if (N > 1) for (let i = 0; i < N; i++) R = Math.max(R, (cs[i].r + cs[(i + 1) % N].r + 5) / (2 * Math.sin(Math.PI / N)));
+  const rmax = Math.max(4, ...cs.map((c) => c.r));
+  R = Math.max(R, 13 + rmax);
+  cs.forEach((c, i) => {
+    const a = -Math.PI / 2 + (i + 0.5) / N * TAU;     // medio paso de giro: ningún corral queda detrás de la torre
+    c.x = Math.cos(a) * R; c.z = Math.sin(a) * R;
+    c.h0 = relieve(c.x, c.z) * ss(5, 14, R);
+  });
+  mundo.corrales = cs;
+  mundo.porNombre = new Map(cs.map((c) => [c.nombre, c]));
+  mundo.R = R; mundo.rmax = rmax; mundo.radio = R + rmax + 34;
+  // Las ovejas de un corral que se movió se trasladan con él.
+  for (const o of ovejas.values()) {
+    const nuevo = mundo.porNombre.get(o.e.grupo), viejo = antes.get(o.e.grupo);
+    if (nuevo && viejo && o.corral === viejo) { o.x += nuevo.x - viejo.x; o.z += nuevo.z - viejo.z; }
+    o.corral = null;
+  }
+  construirTerreno();
+  construirCercas();
+  construirEtiquetas();
+  controles.maxDistance = mundo.radio * 2.2;
+  if (!mundo.listo) {
+    mundo.listo = true;
+    if (CONFIG.lineasLatencia === 'auto') { lineasVisibles = modelo.entidades.size <= 60; $('b-lineas').setAttribute('aria-pressed', String(lineasVisibles)); }
+    vistaGeneral(true);
+  }
+}
+
+// =====================================================================
+// REBAÑO: InstancedMesh + boids por corral
+// =====================================================================
+function geometriaOveja() {
+  const partes = [];
+  const parte = (g, gris) => {
+    const ng = g.index ? g.toNonIndexed() : g;
+    ng.deleteAttribute('uv');
+    ng.setAttribute('color', new THREE.BufferAttribute(new Float32Array(ng.attributes.position.count * 3).fill(gris), 3));
+    partes.push(ng);
+  };
+  parte(new THREE.IcosahedronGeometry(0.55, 1).scale(1.3, 0.92, 1).translate(0, 0.8, 0), 1);     // lana
+  parte(new THREE.IcosahedronGeometry(0.32, 0).translate(0.28, 1.2, 0.12), 1);
+  parte(new THREE.IcosahedronGeometry(0.3, 0).translate(-0.3, 1.16, -0.12), 1);
+  parte(new THREE.BoxGeometry(0.36, 0.34, 0.3).translate(0.88, 1.0, 0), 0.18);                   // cabeza
+  parte(new THREE.BoxGeometry(0.08, 0.06, 0.18).translate(0.8, 1.13, 0.2), 0.18);                 // orejas
+  parte(new THREE.BoxGeometry(0.08, 0.06, 0.18).translate(0.8, 1.13, -0.2), 0.18);
+  for (const [x, z] of [[0.38, 0.22], [0.38, -0.22], [-0.38, 0.22], [-0.38, -0.22]]) {
+    parte(new THREE.CylinderGeometry(0.065, 0.055, 0.52, 5).translate(x, 0.26, z), 0.18);         // patas
+  }
+  let total = 0;
+  for (const g of partes) total += g.attributes.position.count;
+  const pos = new Float32Array(total * 3), nor = new Float32Array(total * 3), col = new Float32Array(total * 3);
+  let o = 0;
+  for (const g of partes) {
+    pos.set(g.attributes.position.array, o * 3);
+    nor.set(g.attributes.normal.array, o * 3);
+    col.set(g.attributes.color.array, o * 3);
+    o += g.attributes.position.count;
+    g.dispose();
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  geo.computeBoundingSphere();
+  return geo;
+}
+// La lana emite un poco de su propio color: de noche el estado se sigue leyendo.
+function conEmisionPropia(mat, k) {
+  mat.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>',
+      `#include <emissivemap_fragment>\n#ifdef USE_COLOR\n  totalEmissiveRadiance += vColor.rgb * ${k.toFixed(2)};\n#endif`);
+  };
+  mat.customProgramCacheKey = () => `oveja-${k}`;
+  return mat;
+}
+const GEO_OVEJA = geometriaOveja();
+const matOpaca = conEmisionPropia(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, flatShading: true }), 0.32);
+const matFantasma = conEmisionPropia(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, flatShading: true,
+  transparent: true, opacity: 0.4, depthWrite: false }), 0.15);
+const COLOR = Object.fromEntries([...ESTADOS, 'filtrada'].map((k) => [k, new THREE.Color(CONFIG.colores[k])]));
+
+let capacidad = 0, mallaOpaca = null, mallaFantasma = null, idxOpaca = [], idxFantasma = [];
+function asegurarCapacidad(n) {
+  if (n <= capacidad) return;
+  capacidad = Math.max(64, Math.ceil(n * 1.5));
+  for (const m of [mallaOpaca, mallaFantasma]) if (m) { escena.remove(m); m.dispose(); }
+  const crear = (mat) => {
+    const m = new THREE.InstancedMesh(GEO_OVEJA, mat, capacidad);
+    m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    for (let i = 0; i < capacidad; i++) m.setColorAt(i, COLOR.OK);
+    m.instanceColor.setUsage(THREE.DynamicDrawUsage);
+    m.count = 0;
+    m.frustumCulled = false;
+    escena.add(m);
+    return m;
+  };
+  mallaOpaca = crear(matOpaca);
+  mallaFantasma = crear(matFantasma);
+  idxOpaca = new Array(capacidad);
+  idxFantasma = new Array(capacidad);
+}
+
+const ovejas = new Map();   // id -> oveja
+function ubicarEnCorral(o, i, n) {
+  const c = o.corral;
+  const rr = (c.r - 1.3) * Math.sqrt((i + 0.5) / Math.max(1, n));
+  const a = i * 2.39996 + c.x * 0.1;       // espiral áurea: reparto parejo sin solaparse
+  o.x = c.x + Math.cos(a) * rr;
+  o.z = c.z + Math.sin(a) * rr;
+}
+function sincronizarRebaño(cambioCorrales) {
+  for (const id of [...ovejas.keys()]) if (!modelo.entidades.has(id)) ovejas.delete(id);
+  if (cambioCorrales || !mundo.listo) reconstruirMundo();
+  for (const e of modelo.entidades.values()) {
+    let o = ovejas.get(e.id);
+    if (!o) {
+      o = { e, x: 0, z: 0, vx: 0, vz: 0, yaw: Math.random() * TAU, fase: Math.random(), escala: 1, echada: e.estado === 'OFFLINE' ? 1 : 0,
+        color: COLOR[e.estado].clone(), angPropio: Math.random() * TAU, estadoVisto: e.estado, p: new THREE.Vector3(), corral: null, filtrada: false };
+      ovejas.set(e.id, o);
+    }
+    o.e = e;
+  }
+  // Asignación de corral: las nuevas (o las que cambiaron de corral) se ubican en espiral.
+  for (const c of mundo.corrales) c.ovejas = [];
+  for (const o of ovejas.values()) {
+    const c = mundo.porNombre.get(o.e.grupo);
+    const nueva = o.corral !== c;
+    o.corral = c;
+    c.ovejas.push(o);
+    if (nueva && (o.x === 0 && o.z === 0 || Math.hypot(o.x - c.x, o.z - c.z) > c.r)) ubicarEnCorral(o, c.ovejas.length - 1, c.n);
+  }
+  asegurarCapacidad(ovejas.size);
+}
+
+// ---------- movimiento de rebaño (boids) ----------
+const VMAX = { OK: 0.55, WARNING: 1.3, CRITICAL: 1.0, OFFLINE: 0 };
+function moverRebaño(dt, t) {
+  for (const c of mundo.corrales) {
+    const L = c.ovejas;
+    let cx = 0, cz = 0, k = 0;
+    for (const o of L) if (o.e.estado === 'OK') { cx += o.x; cz += o.z; k++; }
+    if (k) { cx /= k; cz /= k; } else { cx = c.x; cz = c.z; }
+    for (const o of L) {
+      const est = o.e.estado;
+      if (est !== o.estadoVisto) {
+        // Al pasar a crítica sale en línea recta hacia el borde, lejos del rebaño.
+        if (est === 'CRITICAL' || est === 'WARNING') o.angPropio = Math.atan2(o.z - cz, o.x - cx) + (Math.random() - 0.5) * 0.6;
+        o.estadoVisto = est;
+      }
+      if (est === 'OFFLINE') { o.vx = 0; o.vz = 0; continue; }     // echada e inmóvil
+      let ax = 0, az = 0, sx = 0, sz = 0, alx = 0, alz = 0, n = 0;
+      for (const p of L) {
+        if (p === o) continue;
+        const dx = o.x - p.x, dz = o.z - p.z, d2 = dx * dx + dz * dz;
+        const sep = p.e.estado === 'CRITICAL' || est === 'CRITICAL' ? 3.2 : 1.45;
+        if (d2 < sep * sep && d2 > 1e-6) { const d = Math.sqrt(d2), f = (sep - d) / sep; sx += dx / d * f; sz += dz / d * f; }
+        if (est === 'OK' && p.e.estado === 'OK' && d2 < 16) { alx += p.vx; alz += p.vz; n++; }
+      }
+      ax += sx * 4.5; az += sz * 4.5;                                     // separación
+      if (est === 'OK') {
+        if (n) { ax += (alx / n - o.vx) * 0.4; az += (alz / n - o.vz) * 0.4; }   // alineación
+        ax += (cx - o.x) * 0.06; az += (cz - o.z) * 0.06;                        // cohesión
+        const w = o.fase * 40 + t * 0.25 + Math.sin(t * 0.37 + o.fase * 9) * 2.2;
+        ax += Math.cos(w) * 0.35; az += Math.sin(w) * 0.35;                       // deambular
+      } else if (est === 'WARNING') {
+        // Se aleja del grupo hacia el borde, con movimiento nervioso.
+        const tx = c.x + Math.cos(o.angPropio) * c.r * 0.7, tz = c.z + Math.sin(o.angPropio) * c.r * 0.7;
+        ax += (tx - o.x) * 0.5 + (o.x - cx) * 0.12; az += (tz - o.z) * 0.5 + (o.z - cz) * 0.12;
+        const w = t * 7 + o.fase * 50 + Math.sin(t * 13 + o.fase * 20) * 3;
+        ax += Math.cos(w) * 2.6; az += Math.sin(w) * 2.6;
+      } else {
+        // Crítica: aislada en el borde; llega y se queda quieta.
+        const tx = c.x + Math.cos(o.angPropio) * c.r * 0.84, tz = c.z + Math.sin(o.angPropio) * c.r * 0.84;
+        const dx = tx - o.x, dz = tz - o.z, d = Math.hypot(dx, dz);
+        if (d > 0.3) { ax += dx / d * 2.4; az += dz / d * 2.4; } else { o.vx *= 0.85; o.vz *= 0.85; }
+      }
+      const ox = o.x - c.x, oz = o.z - c.z, dc = Math.hypot(ox, oz) || 1e-6, lim = c.r - 1;
+      if (dc > lim) { ax -= ox / dc * (dc - lim) * 6; az -= oz / dc * (dc - lim) * 6; }   // la cerca
+      o.vx += ax * dt; o.vz += az * dt;
+      const roce = Math.exp(-(est === 'OK' ? 1.6 : 0.9) * dt);
+      o.vx *= roce; o.vz *= roce;
+      let vmax = VMAX[est];
+      o.pastando = false;
+      if (est === 'OK') {                         // alterna pastar (casi quieta) y caminar
+        const ciclo = 0.5 + 0.5 * Math.sin(t * 0.21 + o.fase * 17);
+        if (ciclo < 0.35) { vmax *= 0.08; o.pastando = true; }
+      }
+      const v = Math.hypot(o.vx, o.vz);
+      if (v > vmax) { o.vx *= vmax / v; o.vz *= vmax / v; }
+      o.x += o.vx * dt; o.z += o.vz * dt;
+      const ox2 = o.x - c.x, oz2 = o.z - c.z, d2c = Math.hypot(ox2, oz2), duro = c.r - 0.55;
+      if (d2c > duro) { o.x = c.x + ox2 / d2c * duro; o.z = c.z + oz2 / d2c * duro; }
+      if (v > 0.05) {
+        const objetivo = Math.atan2(-o.vz, o.vx);
+        o.yaw += (((objetivo - o.yaw) % TAU + TAU + Math.PI) % TAU - Math.PI) * Math.min(1, dt * 4);
+      }
+    }
+  }
+}
+
+// Tamaño según CONFIG.sizeMetric.
+function escalaDe(e) {
+  const k = CONFIG.sizeMetric, r = CONFIG.rangos[k], v = e.metricas?.[k];
+  if (!r || v == null) return 1;
+  let u = r.log ? Math.log1p(Math.max(0, v - r.min)) / Math.log1p(r.max - r.min) : (v - r.min) / (r.max - r.min);
+  u = clamp(u, 0, 1);
+  if (r.invertir) u = 1 - u;
+  return CONFIG.escalaOveja.min + u * (CONFIG.escalaOveja.max - CONFIG.escalaOveja.min);
+}
+
+const filtros = { estados: new Set(ESTADOS), corral: '', texto: '' };
+const ficticio = new THREE.Object3D();
+ficticio.rotation.order = 'YZX';
+function pintarRebaño(dt, t) {
+  let nO = 0, nF = 0;
+  const texto = sinTildes(filtros.texto.trim());
+  const kc = Math.min(1, dt * 4), ke = Math.min(1, dt * 2);
+  for (const o of ovejas.values()) {
+    const est = o.e.estado;
+    o.filtrada = !filtros.estados.has(est) || (filtros.corral && o.e.grupo !== filtros.corral) || (texto && !sinTildes(o.e.nombre).includes(texto));
+    o.echada += ((est === 'OFFLINE' ? 1 : 0) - o.echada) * ke;
+    o.escala += (escalaDe(o.e) - o.escala) * ke;
+    o.color.lerp(o.filtrada ? COLOR.filtrada : COLOR[est], kc);
+    const y = altura(o.x, o.z);
+    o.p.set(o.x, y, o.z);
+    const v = Math.hypot(o.vx, o.vz);
+    const salto = REDUCIR ? 0 : Math.abs(Math.sin(t * 9 + o.fase * 20)) * Math.min(1, v) * 0.09;
+    let inclina = o.pastando && !REDUCIR ? -0.2 : 0;
+    if (est === 'WARNING' && !REDUCIR) inclina += Math.sin(t * 23 + o.fase * 30) * 0.06;     // nerviosa
+    ficticio.position.set(o.x, y + salto - o.echada * 0.3 * o.escala, o.z);
+    ficticio.rotation.set(0, o.yaw, inclina * (1 - o.echada) + o.echada * 0.1);
+    ficticio.scale.set(o.escala, o.escala * (1 - o.echada * 0.42), o.escala);
+    ficticio.updateMatrix();
+    if (est === 'OFFLINE' || o.filtrada) {
+      mallaFantasma.setMatrixAt(nF, ficticio.matrix); mallaFantasma.setColorAt(nF, o.color); idxFantasma[nF++] = o;
+    } else {
+      mallaOpaca.setMatrixAt(nO, ficticio.matrix); mallaOpaca.setColorAt(nO, o.color); idxOpaca[nO++] = o;
+    }
+  }
+  for (const [m, n] of [[mallaOpaca, nO], [mallaFantasma, nF]]) {
+    m.count = n;
+    m.instanceMatrix.needsUpdate = true;
+    m.instanceColor.needsUpdate = true;
+  }
+  return nO + nF;
+}
+
+// Halo pulsante e ícono de alerta sobre las críticas.
+function texturaAlerta() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d');
+  g.beginPath(); g.moveTo(64, 14); g.lineTo(116, 106); g.lineTo(12, 106); g.closePath();
+  g.lineJoin = 'round'; g.lineWidth = 14; g.strokeStyle = g.fillStyle = CONFIG.colores.CRITICAL; g.stroke(); g.fill();
+  g.fillStyle = '#fff'; g.font = 'bold 66px "Segoe UI", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText('!', 64, 76);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+const TEX_ALERTA = texturaAlerta();
+const alertas = [];
+function pintarAlertas(t) {
+  let i = 0;
+  if (!REDUCIR) {
+    for (const o of ovejas.values()) {
+      if (o.e.estado !== 'CRITICAL' || o.filtrada) continue;
+      let a = alertas[i];
+      if (!a) {
+        a = { halo: brillo(CONFIG.colores.CRITICAL, 3, 0.6),
+          icono: new THREE.Sprite(new THREE.SpriteMaterial({ map: TEX_ALERTA, depthTest: false, transparent: true })) };
+        a.icono.scale.setScalar(1.1);
+        a.icono.renderOrder = 10;
+        escena.add(a.halo, a.icono);
+        alertas[i] = a;
+      }
+      const pulso = 0.5 + 0.5 * Math.sin(t * 4 + o.fase * 6);
+      a.halo.visible = a.icono.visible = true;
+      a.halo.position.set(o.x, o.p.y + 0.8, o.z);
+      a.halo.scale.setScalar((2.6 + pulso * 1.8) * o.escala);
+      a.halo.material.opacity = 0.3 + 0.45 * pulso;
+      a.icono.position.set(o.x, o.p.y + 2.3 * o.escala + Math.sin(t * 2.2 + o.fase * 5) * 0.15, o.z);
+      i++;
+    }
+  }
+  for (; i < alertas.length; i++) alertas[i].halo.visible = alertas[i].icono.visible = false;
+}
+
+// =====================================================================
+// VIGILANTE: faro con haz que barre la pradera
+// =====================================================================
+const vig = (() => {
+  const grupo = new THREE.Group();
+  const piedra = new THREE.MeshStandardMaterial({ color: '#5d6676', roughness: 0.95, flatShading: true });
+  const oscura = new THREE.MeshStandardMaterial({ color: '#2a303b', roughness: 1, flatShading: true });
+  const lampara = new THREE.MeshStandardMaterial({ color: '#0d0f14', emissive: new THREE.Color(CONFIG.colores.haz), emissiveIntensity: 2.2 });
+  const banda = new THREE.MeshStandardMaterial({ color: '#3a2226', emissive: new THREE.Color(CONFIG.colores.CRITICAL), emissiveIntensity: 0, flatShading: true });
+  const pieza = (geo, mat, y) => { const m = new THREE.Mesh(geo, mat); m.position.y = y; grupo.add(m); return m; };
+  pieza(new THREE.CylinderGeometry(2.0, 2.6, 1.0, 8), oscura, 0.5);
+  pieza(new THREE.CylinderGeometry(0.95, 1.5, 8.6, 8), piedra, 5.3);
+  pieza(new THREE.CylinderGeometry(1.02, 1.08, 0.55, 8), banda, 3.4);
+  pieza(new THREE.CylinderGeometry(1.0, 1.0, 0.45, 8), banda, 7.6);
+  pieza(new THREE.CylinderGeometry(1.6, 1.6, 0.25, 10), oscura, 9.75);
+  pieza(new THREE.CylinderGeometry(0.72, 0.72, 1.3, 10), lampara, 10.55);
+  pieza(new THREE.ConeGeometry(1.05, 1.3, 10), oscura, 11.85);
+  const ESCALA = 1.5;                       // la torre domina la pradera
+  grupo.scale.setScalar(ESCALA);
+  const H = 10.6 * ESCALA;
+  const luzTorre = new THREE.PointLight(CONFIG.colores.haz, 6, 30, 1.3);
+  luzTorre.position.y = 10.6;
+  grupo.add(luzTorre);
+  const destello = brillo(CONFIG.colores.haz, 7, 0.55);
+  destello.position.y = 10.6;
+  grupo.add(destello);
+
+  // El haz: un cono abierto con brillo que se desvanece con la distancia.
+  const L = 80, rad = L * Math.tan(THREE.MathUtils.degToRad(6.5));
+  const geoHaz = new THREE.ConeGeometry(rad, L, 48, 1, true).translate(0, -L / 2, 0).rotateX(-Math.PI / 2);
+  const matHaz = new THREE.ShaderMaterial({
+    uniforms: { uColor: { value: new THREE.Color(CONFIG.colores.haz) }, uIntensidad: { value: 1 }, uLargo: { value: L } },
+    vertexShader: `
+      uniform float uLargo; varying float vT; varying vec3 vN; varying vec3 vV;
+      void main() {
+        vT = position.z / uLargo;
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz);
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: `
+      uniform vec3 uColor; uniform float uIntensidad; varying float vT; varying vec3 vN; varying vec3 vV;
+      void main() {
+        float centro = pow(abs(dot(normalize(vN), normalize(vV))), 1.3);
+        float a = uIntensidad * (1.0 - smoothstep(0.0, 1.0, vT)) * centro * 0.42;
+        gl_FragColor = vec4(uColor, a);
+      }`,
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide
+  });
+  const pivote = new THREE.Object3D();
+  pivote.position.y = 10.6;
+  pivote.rotation.order = 'YXZ';
+  pivote.add(new THREE.Mesh(geoHaz, matHaz));
+  grupo.add(pivote);
+  const foco = new THREE.SpotLight(CONFIG.colores.haz, 5, 0, THREE.MathUtils.degToRad(8), 0.55, 0);
+  foco.position.y = 10.6;
+  grupo.add(foco);
+  escena.add(foco.target);                 // el blanco va en coordenadas de mundo, fuera del grupo escalado
+  escena.add(grupo);
+
+  // Líneas tenues del vigilante a cada oveja: color según latencia.
+  const lineas = new THREE.LineSegments(new THREE.BufferGeometry(),
+    new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.45, depthWrite: false, blending: THREE.AdditiveBlending }));
+  lineas.frustumCulled = false;
+  escena.add(lineas);
+  let capLineas = 0;
+  const cLat = new THREE.Color();
+  function actualizarLineas(mostrar) {
+    lineas.visible = mostrar;
+    if (!mostrar) return;
+    if (capLineas < ovejas.size) {
+      capLineas = Math.ceil(ovejas.size * 1.5) + 16;
+      lineas.geometry.dispose();
+      lineas.geometry = new THREE.BufferGeometry();
+      lineas.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(capLineas * 6), 3).setUsage(THREE.DynamicDrawUsage));
+      lineas.geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(capLineas * 6), 3).setUsage(THREE.DynamicDrawUsage));
+    }
+    const P = lineas.geometry.attributes.position, C = lineas.geometry.attributes.color;
+    let i = 0;
+    const warn = CONFIG.umbrales.latenciaWarnMs;
+    for (const o of ovejas.values()) {
+      if (o.e.estado === 'OFFLINE' || o.filtrada) continue;
+      const lat = o.e.metricas?.latencia;
+      let k;
+      if (lat == null) { cLat.copy(COLOR.CRITICAL); k = 0.9; }
+      else {
+        const u = clamp(Math.log1p(lat) / Math.log1p(warn), 0, 1.6);
+        if (u <= 1) cLat.copy(COLOR.OK).lerp(COLOR.WARNING, u * u); else cLat.copy(COLOR.WARNING).lerp(COLOR.CRITICAL, (u - 1) / 0.6);
+        k = 0.12 + 0.55 * Math.min(1, u);       // más latencia, línea más visible
+      }
+      P.setXYZ(i * 2, 0, H, 0); P.setXYZ(i * 2 + 1, o.x, o.p.y + 0.9, o.z);
+      C.setXYZ(i * 2, cLat.r * k * 0.3, cLat.g * k * 0.3, cLat.b * k * 0.3); C.setXYZ(i * 2 + 1, cLat.r * k, cLat.g * k, cLat.b * k);
+      i++;
+    }
+    lineas.geometry.setDrawRange(0, i * 2);
+    P.needsUpdate = true; C.needsUpdate = true;
+  }
+
+  const est = { yaw: 0.6, dist: 22, rojo: 0, intensidad: 1, objetivo: null, iCiclo: 0, tCiclo: 0, impacto: new THREE.Vector3(), apagado: false };
+  const cHaz = new THREE.Color(CONFIG.colores.haz), cRojo = new THREE.Color(CONFIG.colores.CRITICAL), tmp = new THREE.Color();
+  function actualizar(dt, t, auto) {
+    // 1) ¿A quién mira? A la crítica más reciente; si hay varias, las recorre.
+    const criticas = [...ovejas.values()].filter((o) => o.e.estado === 'CRITICAL').sort((a, b) => b.e.criticoDesde - a.e.criticoDesde);
+    let obj = null;
+    // Las críticas siempre atraen el haz; el botón de barrido solo controla el giro cuando no hay alertas.
+    if (criticas.length) {
+      est.tCiclo += dt;
+      if (est.tCiclo > CONFIG.barrido.cicloCriticosSeg) { est.tCiclo = 0; est.iCiclo++; }
+      obj = criticas[est.iCiclo % criticas.length];
+    } else { est.iCiclo = 0; est.tCiclo = 0; }
+    est.objetivo = obj;
+    if (obj) {
+      const yawObj = Math.atan2(obj.x, obj.z), dObj = Math.hypot(obj.x, obj.z);
+      if (REDUCIR) { est.yaw = yawObj; est.dist = dObj; }
+      else {
+        const d = ((yawObj - est.yaw) % TAU + TAU + Math.PI) % TAU - Math.PI;
+        est.yaw += clamp(d, -2.4 * dt, 2.4 * dt);
+        est.dist += (dObj - est.dist) * Math.min(1, dt * 3);
+      }
+    } else if (auto && !REDUCIR) {
+      est.yaw += CONFIG.barrido.velocidad * dt;
+      est.dist += (mundo.R * (0.8 + 0.3 * Math.sin(t * 0.09)) - est.dist) * Math.min(1, dt);
+    }
+    est.rojo += ((obj || criticas.length ? 1 : 0) - est.rojo) * Math.min(1, REDUCIR ? 1 : dt * 3);
+
+    // 2) Salud del propio monitoreo: sin datos recientes el haz parpadea y después se apaga.
+    const edad = (Date.now() - modelo.ultimoDato) / 1000, st = fuente?.staleSeconds ?? CONFIG.staleSeconds;
+    if (!pausado && modelo.ultimoDato) {
+      if (edad > 2 * st) est.intensidad = 0;
+      else if (edad > st) est.intensidad = REDUCIR ? 0.4 : Math.random() < 0.2 ? 0.04 : 0.5 + Math.random() * 0.4;
+      else est.intensidad += (1 - est.intensidad) * Math.min(1, dt * 3);
+    }
+    est.apagado = est.intensidad < 0.02;
+
+    // 3) Aplicar.
+    const hx = Math.sin(est.yaw) * est.dist, hz = Math.cos(est.yaw) * est.dist, hy = altura(hx, hz);
+    est.impacto.set(hx, hy, hz);
+    pivote.rotation.set(Math.atan2(H - hy, est.dist), est.yaw, 0);
+    foco.target.position.copy(est.impacto);
+    const pulso = REDUCIR ? est.rojo * 0.6 : est.rojo * (0.5 + 0.5 * Math.sin(t * 6));
+    tmp.copy(cHaz).lerp(cRojo, est.rojo * 0.18);
+    matHaz.uniforms.uColor.value.copy(tmp);
+    matHaz.uniforms.uIntensidad.value = est.intensidad;
+    foco.color.copy(tmp);
+    foco.intensity = 5 * est.intensidad;
+    lampara.emissive.copy(cHaz).lerp(cRojo, est.rojo);
+    lampara.emissiveIntensity = 0.15 + 2.2 * est.intensidad * (1 - est.rojo * 0.4) + pulso * 1.5;
+    banda.emissiveIntensity = pulso * 2.4;
+    luzTorre.color.copy(cHaz).lerp(cRojo, est.rojo);
+    luzTorre.intensity = 6 * est.intensidad + pulso * 30;
+    destello.material.color.copy(cHaz).lerp(cRojo, est.rojo);
+    destello.material.opacity = 0.1 + 0.45 * est.intensidad + pulso * 0.4;
+  }
+  return { H, est, actualizar, actualizarLineas, lineas };
+})();
+
+// =====================================================================
+// INTERACCIÓN: cámara, selección, filtros y atajos
+// =====================================================================
+const controles = new OrbitControls(camara, renderer.domElement);
+controles.enableDamping = true;
+controles.dampingFactor = 0.08;
+controles.minDistance = 7;
+controles.maxDistance = 200;
+controles.minPolarAngle = 0.12;
+controles.maxPolarAngle = 1.36;          // nunca bajo el suelo
+controles.screenSpacePanning = false;
+
+let modoCamara = 'orbita';               // 'orbita' | 'vigilante'
+let vuelo = null, seleccionada = null, seguir = false, hover = null;
+const ultimaPosSel = new THREE.Vector3(), miraSuave = new THREE.Vector3();
+const facil = (u) => (u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2);
+
+function volarA(pos, mira, dur = 1.1) {
+  if (REDUCIR) { camara.position.copy(pos); controles.target.copy(mira); return; }
+  vuelo = { dP: camara.position.clone(), dT: controles.target.clone(), hP: pos.clone(), hT: mira.clone(), t0: performance.now(), dur: dur * 1000 };
+}
+function vistaGeneral(inmediato = false) {
+  modoCamara = 'orbita';
+  seguir = false;
+  $('b-vigilante').setAttribute('aria-pressed', 'false');
+  const d = (mundo.R + mundo.rmax + 4) * 2.0;
+  const mira = new THREE.Vector3(mundo.R * 0.16, 0, mundo.R * 0.2);
+  const pos = mira.clone().add(new THREE.Vector3(0, d * 0.68, d * 0.74));
+  if (inmediato) { camara.position.copy(pos); controles.target.copy(mira); } else volarA(pos, mira);
+}
+function vistaVigilante() {
+  modoCamara = 'vigilante';
+  seguir = false;
+  vuelo = null;
+  controles.enabled = false;            // en esta vista la cámara la mueve el haz
+  miraSuave.copy(controles.target);
+  $('b-vigilante').setAttribute('aria-pressed', 'true');
+}
+function seleccionar(o) {
+  if (!o) return;
+  seleccionada = o;
+  modoCamara = 'orbita';
+  $('b-vigilante').setAttribute('aria-pressed', 'false');
+  // La cámara llega desde afuera del corral mirando hacia la torre.
+  const dir = new THREE.Vector3(o.x, 0, o.z).normalize();
+  const mira = o.p.clone().add(new THREE.Vector3(0, 0.8, 0));
+  volarA(mira.clone().addScaledVector(dir, 8.5).add(new THREE.Vector3(0, 9, 0)), mira);
+  ultimaPosSel.copy(o.p);
+  seguir = true;
+  $('panel').hidden = false;
+  hud.panelVersion = -1;
+}
+function deseleccionar() {
+  seleccionada = null;
+  seguir = false;
+  $('panel').hidden = true;
+}
+function enfocarCriticaReciente() {
+  let mejor = null;
+  for (const o of ovejas.values()) if (o.e.estado === 'CRITICAL' && (!mejor || o.e.criticoDesde > mejor.e.criticoDesde)) mejor = o;
+  if (mejor) seleccionar(mejor); else aviso('No hay entidades en estado crítico');
+}
+function alternarPausa() {
+  pausado = !pausado;
+  $('b-pausa').setAttribute('aria-pressed', String(pausado));
+  $('b-pausa').textContent = pausado ? 'Reanudar' : 'Pausa';
+}
+let barridoAuto = !REDUCIR;
+let lineasVisibles = CONFIG.lineasLatencia === true;
+$('b-barrido').setAttribute('aria-pressed', String(barridoAuto));
+$('b-lineas').setAttribute('aria-pressed', String(lineasVisibles));
+
+// Anillo de selección bajo la oveja elegida.
+const anillo = new THREE.Mesh(new THREE.RingGeometry(1.05, 1.25, 48), new THREE.MeshBasicMaterial({ color: '#9cc4ff', transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide }));
+anillo.rotation.x = -Math.PI / 2;
+anillo.visible = false;
+escena.add(anillo);
+
+// Puntero: hover con raycasting y clic para seleccionar.
+const raycaster = new THREE.Raycaster();
+const puntero = new THREE.Vector2();
+let punteroX = 0, punteroY = 0, punteroMovido = false, abajo = null;
+renderer.domElement.addEventListener('pointermove', (e) => {
+  punteroX = e.clientX; punteroY = e.clientY; punteroMovido = true;
+  puntero.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+});
+renderer.domElement.addEventListener('pointerleave', () => { hover = null; $('tip').hidden = true; });
+renderer.domElement.addEventListener('pointerdown', (e) => { abajo = { x: e.clientX, y: e.clientY }; });
+renderer.domElement.addEventListener('pointerup', (e) => {
+  if (!abajo || e.button !== 0) return;
+  const movio = Math.hypot(e.clientX - abajo.x, e.clientY - abajo.y) > 6;
+  abajo = null;
+  if (!movio && hover) seleccionar(hover);
+});
+function buscarHover() {
+  if (!punteroMovido || vuelo) return;
+  punteroMovido = false;
+  raycaster.setFromCamera(puntero, camara);
+  const hits = raycaster.intersectObjects([mallaOpaca, mallaFantasma].filter(Boolean), false);
+  const h = hits[0];
+  hover = h ? (h.object === mallaOpaca ? idxOpaca : idxFantasma)[h.instanceId] || null : null;
+  renderer.domElement.style.cursor = hover ? 'pointer' : '';
+  pintarTooltip();
+}
+function pintarTooltip() {
+  const tip = $('tip');
+  if (!hover) { tip.hidden = true; return; }
+  const e = hover.e;
+  const claves = CONFIG.metricasClave.filter((k) => k in e.metricas);
+  for (const k of Object.keys(e.metricas)) if (claves.length < 3 && !claves.includes(k)) claves.push(k);
+  tip.innerHTML = `<div class="tip-nom">${esc(e.nombre)}</div>${pildora(e.estado)}
+    <dl>${claves.slice(0, 3).map((k) => `<dt>${METRICAS[k]?.etiqueta || esc(k)}</dt><dd>${fmtMetrica(k, e.metricas[k])}</dd>`).join('')}</dl>`;
+  tip.hidden = false;
+  const x = Math.min(punteroX + 16, innerWidth - tip.offsetWidth - 10), y = Math.min(punteroY + 16, innerHeight - tip.offsetHeight - 10);
+  tip.style.transform = `translate(${x}px, ${y}px)`;
+}
+
+// Botones y filtros.
+const click = (id, fn) => $(id).addEventListener('click', (ev) => { fn(); if (ev.detail > 0) ev.currentTarget.blur(); });
+click('b-general', () => vistaGeneral());
+click('b-vigilante', () => (modoCamara === 'vigilante' ? vistaGeneral() : vistaVigilante()));
+click('b-barrido', () => { barridoAuto = !barridoAuto; $('b-barrido').setAttribute('aria-pressed', String(barridoAuto)); });
+click('b-pausa', alternarPausa);
+click('b-lineas', () => { lineasVisibles = !lineasVisibles; $('b-lineas').setAttribute('aria-pressed', String(lineasVisibles)); });
+click('p-cerrar', deseleccionar);
+$('chips').innerHTML = ESTADOS.map((k) =>
+  `<button class="chip" type="button" data-estado="${k}" aria-pressed="true"><i class="punto ${CLASE[k]}"></i>${NOMBRE[k]} <span class="n" id="c-${k}">0</span></button>`).join('');
+$('chips').addEventListener('click', (ev) => {
+  const b = ev.target.closest('.chip');
+  if (!b) return;
+  const k = b.dataset.estado;
+  if (filtros.estados.has(k)) filtros.estados.delete(k); else filtros.estados.add(k);
+  b.setAttribute('aria-pressed', String(filtros.estados.has(k)));
+  if (ev.detail > 0) b.blur();
+});
+$('f-corral').addEventListener('change', (ev) => { filtros.corral = ev.target.value; });
+$('f-buscar').addEventListener('input', (ev) => { filtros.texto = ev.target.value; });
+$('f-buscar').addEventListener('keydown', (ev) => {
+  if (ev.key !== 'Enter') return;
+  const t = sinTildes(ev.target.value.trim());
+  const o = t && [...ovejas.values()].find((x) => sinTildes(x.e.nombre).includes(t));
+  if (o) seleccionar(o); else aviso('Ninguna entidad coincide con la búsqueda');
+});
+const enfocarDesdeLista = (ev) => {
+  const li = ev.target.closest('li[data-id]');
+  if (!li) return;
+  const o = ovejas.get(isNaN(li.dataset.id) ? li.dataset.id : Number(li.dataset.id));
+  if (o) seleccionar(o); else aviso('Esa entidad ya no está en la fuente de datos');
+};
+$('eventos').addEventListener('click', enfocarDesdeLista);
+$('eventos').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') enfocarDesdeLista(ev); });
+
+// Atajos de teclado.
+addEventListener('keydown', (ev) => {
+  const enCampo = ev.target.closest?.('input, select, textarea');
+  if (ev.key === 'Escape') {
+    if (enCampo) ev.target.blur();
+    deseleccionar();
+    if (modoCamara === 'vigilante') vistaGeneral();
+    return;
+  }
+  if (enCampo || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+  if (ev.code === 'Space') {
+    if (ev.target.closest?.('button')) return;      // con un botón enfocado, Espacio lo activa
+    ev.preventDefault();
+    alternarPausa();
+  } else if (ev.key === 'f' || ev.key === 'F') enfocarCriticaReciente();
+  else if (ev.key === 'r' || ev.key === 'R') vistaGeneral();
+});
+
+let tAviso = 0;
+function aviso(texto) {
+  const t = $('toast');
+  t.textContent = texto;
+  t.hidden = false;
+  clearTimeout(tAviso);
+  tAviso = setTimeout(() => { t.hidden = true; }, 2600);
+}
+
+// =====================================================================
+// HUD
+// =====================================================================
+const hud = { eventosCambiaron: true, panelVersion: -1, ultimoPanel: 0 };
+const etiquetaPx = new THREE.Vector3();
+function moverEtiquetas() {
+  for (const c of mundo.corrales) {
+    if (!c.etq) continue;
+    etiquetaPx.copy(c.ancla).project(camara);
+    if (etiquetaPx.z > 1 || Math.abs(etiquetaPx.x) > 1.2 || Math.abs(etiquetaPx.y) > 1.2) { c.etq.style.visibility = 'hidden'; continue; }
+    c.etq.style.visibility = '';
+    const x = (etiquetaPx.x * 0.5 + 0.5) * innerWidth, y = (-etiquetaPx.y * 0.5 + 0.5) * innerHeight;
+    c.etq.style.transform = `translate(-50%, -100%) translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+  }
+}
+function actualizarHud() {
+  const cuenta = { OK: 0, WARNING: 0, CRITICAL: 0, OFFLINE: 0 };
+  for (const e of modelo.entidades.values()) cuenta[e.estado]++;
+  const total = modelo.entidades.size;
+  $('k-total').textContent = total;
+  for (const k of ESTADOS) { $(`k-${k}`).textContent = cuenta[k]; $(`c-${k}`).textContent = cuenta[k]; }
+  $('kpi-crit').classList.toggle('alerta', cuenta.CRITICAL > 0);
+  $('k-disp').textContent = total ? `${fNum((cuenta.OK + cuenta.WARNING) / total * 100, 1)} %` : '–';
+  let visibles = 0;
+  for (const o of ovejas.values()) if (!o.filtrada) visibles++;
+  $('mostrando').textContent = visibles === total ? '' : `Mostrando ${visibles} de ${total}`;
+
+  // Fuente y frescura del dato.
+  const f = $('fuente');
+  if (fuente) {
+    f.textContent = fuente.error || fuente.etiqueta;
+    f.className = `insignia ${fuente.error ? 'error' : fuente.tipo === 'mock' ? 'sim' : 'vivo'}`;
+  }
+  if (modelo.ultimoDato) {
+    const edad = (Date.now() - modelo.ultimoDato) / 1000, st = fuente?.staleSeconds ?? CONFIG.staleSeconds;
+    const clase = edad <= st ? 'ok' : edad <= 2 * st ? 'warn' : 'crit';
+    $('frescura').innerHTML = `<span class="punto ${clase}"></span>${edad <= st ? 'último dato' : 'sin datos nuevos desde'} hace ${duracion(edad)}${pausado ? ' · en pausa' : ''}`;
+  }
+  // Rótulos de corral: total y estados distintos de OK.
+  for (const c of mundo.corrales) {
+    if (!c.etq) continue;
+    const n = { WARNING: 0, CRITICAL: 0, OFFLINE: 0 };
+    for (const o of c.ovejas) if (o.e.estado in n) n[o.e.estado]++;
+    c.etq.lastChild.innerHTML = `<em>${c.ovejas.length}</em>` + ['CRITICAL', 'WARNING', 'OFFLINE']
+      .filter((k) => n[k]).map((k) => `<em><i class="punto ${CLASE[k]}"></i>${n[k]}</em>`).join('');
+  }
+  if (hud.eventosCambiaron) { hud.eventosCambiaron = false; pintarFeed(); }
+  if (seleccionada) {
+    if (!modelo.entidades.has(seleccionada.e.id)) deseleccionar();
+    else if (hud.panelVersion !== modelo.version || Date.now() - hud.ultimoPanel > 1000) pintarPanel();
+  }
+}
+function pintarFeed() {
+  const evs = modelo.eventos.slice(0, 20);
+  $('eventos').innerHTML = evs.length ? evs.map((ev) =>
+    `<li data-id="${esc(ev.id)}" tabindex="0" class="${ev.historico ? 'historico' : ''}">
+      <time>${cuando(ev.ts)}</time><span class="nom">${esc(ev.nombre)}</span>${transicion(ev.de, ev.a)}</li>`).join('')
+    : '<li class="vacio">Sin cambios de estado todavía.</li>';
+}
+function pintarPanel() {
+  hud.panelVersion = modelo.version;
+  hud.ultimoPanel = Date.now();
+  const e = seleccionada.e;
+  $('p-nombre').textContent = e.nombre;
+  $('p-sub').textContent = `Corral ${e.grupo} · último dato hace ${duracion((Date.now() - e.ts) / 1000)}`;
+  $('p-estado').innerHTML = pildora(e.estado);
+  const filas = Object.entries(e.metricas).map(([k, v]) => `<dt>${METRICAS[k]?.etiqueta || esc(k)}</dt><dd>${fmtMetrica(k, v)}</dd>`);
+  if (e.info) for (const [k, v] of Object.entries(e.info)) filas.push(`<dt>${esc(k)}</dt><dd class="texto">${esc(v)}</dd>`);
+  $('p-metricas').innerHTML = filas.join('');
+  const km = CONFIG.metricaSparkline;
+  $('p-spark-titulo').textContent = `${METRICAS[km]?.etiqueta || km} · últimos ${e.historial.length} valores`;
+  dibujarSparkline($('p-spark'), e.historial, km);
+  const evs = modelo.eventos.filter((ev) => ev.id === e.id).slice(0, 30);
+  $('p-eventos').innerHTML = evs.length ? evs.map((ev) => `<li><time>${cuando(ev.ts)}</time>${transicion(ev.de, ev.a)}</li>`).join('')
+    : '<li class="vacio" style="padding:4px 0">Sin cambios de estado registrados.</li>';
+}
+// Sparkline en canvas 2D: línea de 2 px, área tenue y los fallos marcados abajo en rojo.
+function dibujarSparkline(cv, valores, km) {
+  const dpr = Math.min(devicePixelRatio, 2), W = cv.clientWidth, H = cv.clientHeight;
+  cv.width = W * dpr; cv.height = H * dpr;
+  const g = cv.getContext('2d');
+  g.scale(dpr, dpr);
+  g.clearRect(0, 0, W, H);
+  const nums = valores.filter((v) => v != null);
+  const ley = $('p-spark-ley');
+  if (!valores.length) { ley.textContent = 'Sin historial todavía.'; return; }
+  const min = Math.min(0, ...nums), max = Math.max(1, ...nums);
+  const x = (i) => 4 + i * (W - 8) / Math.max(1, valores.length - 1);
+  const y = (v) => H - 12 - (v - min) / (max - min || 1) * (H - 22);
+  g.strokeStyle = 'rgba(150,175,210,0.18)'; g.lineWidth = 1;
+  g.beginPath(); g.moveTo(0, H - 11.5); g.lineTo(W, H - 11.5); g.stroke();
+  const linea = '#9cc4ff';
+  g.beginPath();
+  let abierto = false;
+  valores.forEach((v, i) => {
+    if (v == null) { abierto = false; return; }
+    if (!abierto) { g.moveTo(x(i), y(v)); abierto = true; } else g.lineTo(x(i), y(v));
+  });
+  g.strokeStyle = linea; g.lineWidth = 2; g.lineJoin = 'round'; g.stroke();
+  g.fillStyle = CONFIG.colores.CRITICAL;
+  valores.forEach((v, i) => { if (v == null) g.fillRect(x(i) - 1.5, H - 8, 3, 8); });
+  const ult = valores[valores.length - 1];
+  if (ult != null) { g.fillStyle = linea; g.beginPath(); g.arc(x(valores.length - 1), y(ult), 3, 0, TAU); g.fill(); }
+  const fallos = valores.length - nums.length;
+  ley.textContent = nums.length
+    ? `mín ${fmtMetrica(km, Math.min(...nums))} · máx ${fmtMetrica(km, Math.max(...nums))} · último ${fmtMetrica(km, ult)}${fallos ? ` · ${fallos} sin respuesta` : ''}`
+    : `${fallos} pruebas sin respuesta`;
+}
+function actualizarReloj() {
+  const d = new Date();
+  $('reloj').textContent = fmtHora.format(d);
+  const f = fmtFecha.format(d);
+  $('fecha').textContent = f.charAt(0).toUpperCase() + f.slice(1);
+}
+
+// =====================================================================
+// LOOP
+// =====================================================================
+let composer = null;
+function prepararBloom() {
+  if (!CONFIG.bloom || composer) return;
+  composer = new EffectComposer(renderer);
+  composer.addPass(new RenderPass(escena, camara));
+  const b = CONFIG.bloomParams;
+  composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), b.fuerza, b.radio, b.umbral));
+  composer.addPass(new OutputPass());
+}
+function ajustarTamano() {
+  camara.aspect = innerWidth / innerHeight;
+  camara.updateProjectionMatrix();
+  renderer.setPixelRatio(calidad.pr);
+  renderer.setSize(innerWidth, innerHeight);
+  if (composer) { composer.setPixelRatio(calidad.pr); composer.setSize(innerWidth, innerHeight); }
+}
+addEventListener('resize', ajustarTamano);
+prepararBloom();
+ajustarTamano();
+
+// Si el equipo no sostiene CONFIG.fpsMinimo, primero se apaga el bloom y luego se baja la resolución.
+function bajarCalidad() {
+  if (CONFIG.bloom) { CONFIG.bloom = false; return 'sin resplandor'; }
+  if (calidad.pr > 1) { calidad.pr = 1; ajustarTamano(); return 'resolución 1×'; }
+  if (calidad.pr > 0.75) { calidad.pr = 0.75; ajustarTamano(); return 'resolución 0,75×'; }
+  return null;
+}
+
+let tSim = 0, ultimoCuadro = 0, ultimoHud = 0, ultimoReloj = 0;
+let cuadros = 0, fps = 0, ultimoFps = 0, inicioMedicion = 0, bajos = 0;
+const delta = new THREE.Vector3();
+function cuadro(ms) {
+  requestAnimationFrame(cuadro);
+  if (ms - ultimoCuadro < 1000 / CONFIG.fpsMax - 1) return;
+  const dt = Math.min(0.05, (ms - ultimoCuadro) / 1000);
+  ultimoCuadro = ms;
+  const dtSim = pausado ? 0 : dt;
+  tSim += dtSim;
+
+  if (mundo.listo) {
+    if (!REDUCIR && dtSim) moverRebaño(dtSim, tSim);
+    pintarRebaño(dt, tSim);
+    pintarAlertas(tSim);
+    vig.actualizar(dtSim, tSim, barridoAuto);
+    vig.actualizarLineas(lineasVisibles);
+
+    if (seleccionada) {
+      anillo.visible = true;
+      anillo.position.set(seleccionada.x, seleccionada.p.y + 0.06, seleccionada.z);
+      anillo.scale.setScalar(seleccionada.escala * (REDUCIR ? 1 : 1 + 0.06 * Math.sin(ms / 250)));
+    } else anillo.visible = false;
+
+    if (modoCamara === 'vigilante') {
+      // Cámara sobre la torre, siguiendo el haz.
+      const dir = new THREE.Vector3(Math.sin(vig.est.yaw), 0, Math.cos(vig.est.yaw));
+      const pos = new THREE.Vector3(0, vig.H + 1.4, 0).addScaledVector(dir, 3.2);     // delante de la linterna, sin ver la torre
+      const k = REDUCIR ? 1 : Math.min(1, dt * 2.5);
+      camara.position.lerp(pos, k);
+      miraSuave.lerp(vig.est.impacto, k);
+      camara.lookAt(miraSuave);
+      controles.target.copy(miraSuave);
+    } else {
+      if (vuelo) {
+        const u = Math.min(1, (performance.now() - vuelo.t0) / vuelo.dur), k = facil(u);
+        camara.position.lerpVectors(vuelo.dP, vuelo.hP, k);
+        controles.target.lerpVectors(vuelo.dT, vuelo.hT, k);
+        if (u >= 1) vuelo = null;
+        if (seleccionada) ultimaPosSel.copy(seleccionada.p);
+      } else if (seleccionada && seguir) {
+        // Sigue a la oveja elegida sin quitarle al usuario el control de la órbita.
+        delta.subVectors(seleccionada.p, ultimaPosSel);
+        camara.position.add(delta);
+        controles.target.add(delta);
+        ultimaPosSel.copy(seleccionada.p);
+      }
+      // Límites del paneo: el centro de la vista no sale de la pradera.
+      const r = Math.hypot(controles.target.x, controles.target.z), lim = mundo.R + mundo.rmax + 8;
+      if (r > lim) { controles.target.x *= lim / r; controles.target.z *= lim / r; }
+      controles.target.y = clamp(controles.target.y, -2, 10);
+      controles.enabled = !vuelo;
+      controles.update();
+    }
+    buscarHover();
+    moverEtiquetas();
+  }
+
+  if (composer && CONFIG.bloom) composer.render(); else renderer.render(escena, camara);
+
+  cuadros++;
+  if (ms - ultimoFps >= 1000) {
+    fps = Math.round(cuadros * 1000 / (ms - ultimoFps));
+    cuadros = 0;
+    ultimoFps = ms;
+    if (!inicioMedicion) inicioMedicion = ms;
+    if (CONFIG.calidadAdaptativa && ms - inicioMedicion > 4000 && !document.hidden) {
+      bajos = fps < CONFIG.fpsMinimo ? bajos + 1 : 0;
+      if (bajos >= 3) {
+        bajos = 0;
+        const cambio = bajarCalidad();
+        if (cambio) { $('nota').textContent = `Calidad ajustada para mantener la fluidez: ${cambio}`; $('nota').hidden = false; }
+      }
+    }
+    if (DEBUG) {
+      const info = renderer.info.render;
+      $('debug').textContent = `${fps} fps · ${info.calls} dibujos · ${info.triangles} triángulos · ${ovejas.size} ovejas · píxel ${calidad.pr} · bloom ${CONFIG.bloom ? 'sí' : 'no'} · ${GPU}`;
+    }
+  }
+  if (ms - ultimoHud > 500) { ultimoHud = ms; actualizarHud(); }
+  if (ms - ultimoReloj > 1000) { ultimoReloj = ms; actualizarReloj(); }
+}
+
+const gl = renderer.getContext();
+const extGpu = gl.getExtension('WEBGL_debug_renderer_info');
+const GPU = extGpu ? gl.getParameter(extGpu.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+$('debug').hidden = !DEBUG;
+if (location.protocol.startsWith('http')) $('volver').hidden = false;
+actualizarReloj();
+pintarFeed();
+requestAnimationFrame(cuadro);
+
+fuente = await elegirFuente();
+$('cargando').textContent = fuente.tipo === 'mock' ? 'Preparando la simulación…' : 'Leyendo el estado actual…';
+fuente.iniciar((lista, op) => ingerir(lista, op));
+</script>
+</body>
+</html>
