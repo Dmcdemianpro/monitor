@@ -33,12 +33,26 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--cian); outl
 /* Placas sobre los agentes (CSS2DRenderer) */
 /* El ancla mide 0×0: la placa queda apoyada sobre la cabeza en vez de centrada en ella. */
 .ancla { width: 0; height: 0; pointer-events: none; }
-.placa { position: absolute; left: 0; bottom: 0; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 3px; pointer-events: none; }
-.placa .nom { font: 7px/1.5 var(--pixel); color: var(--verde); background: #0d1826; border: 2px solid var(--borde); padding: 3px 5px; text-align: center; white-space: nowrap; }
-.placa .rol { display: block; color: #9fe8c4; font-size: 6px; }
-.placa .est { position: relative; font: 7px var(--pixel); background: #0d1826; border: 2px solid currentColor; padding: 3px 5px; white-space: nowrap; }
-/* Esquinas rojas alrededor de la etiqueta de quien espera aprobación */
-.placa .est.ESPERANDO::before { content: ""; position: absolute; inset: -7px; --c: var(--ESPERANDO);
+/* Credencial: punto de color, nombre corto y el estado solo si hay algo que contar */
+.tag { position: absolute; left: 0; bottom: 0; transform: translate(-50%, 0); display: inline-flex; align-items: center; gap: 6px;
+  padding: 3px 9px 3px 7px; border-radius: 999px; white-space: nowrap; pointer-events: none; transition: opacity 0.25s;
+  background: rgba(10, 16, 28, 0.84); border: 1px solid rgba(160, 185, 215, 0.28); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+  font: 600 12px/1.25 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; color: #e8eef6; }
+.tag .punto { width: 8px; height: 8px; border-radius: 50%; background: var(--c); flex: none; }
+.tag .act { color: #9fb0c4; font-weight: 400; }
+.tag .act:empty, .tag .e:empty { display: none; }
+.tag .e { color: var(--c); font-size: 10.5px; font-weight: 700; letter-spacing: 0.05em; }
+.tag.alerta { border-color: var(--c); }
+.tag.jefe { background: rgba(28, 22, 8, 0.88); border-color: #c9a64a; }
+.tag.oculta { opacity: 0; }
+body.retro .tag { font: 7px/1.5 var(--pixel); border-radius: 0; border-width: 2px; padding: 4px 6px; box-shadow: 2px 2px 0 #000; }
+body.retro .tag .e { font-size: 7px; }
+.burbuja { position: relative; max-width: 180px; padding: 5px 9px; border-radius: 10px; background: #f4f7fb; color: #12202c; pointer-events: none;
+  font: 12px/1.3 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; box-shadow: 0 3px 10px rgba(0, 0, 0, 0.4); white-space: normal; text-align: center; }
+.burbuja::after { content: ""; position: absolute; left: 50%; bottom: -6px; margin-left: -6px; border: 6px solid transparent; border-bottom: 0; border-top-color: #f4f7fb; }
+body.retro .burbuja { font: 7px/1.5 var(--pixel); border-radius: 0; border: 2px solid #10202a; }
+/* Esquinas alrededor de la credencial de quien espera (advertencia) */
+.tag.ESPERANDO::before { content: ""; position: absolute; inset: -6px;
   background:
     linear-gradient(var(--c), var(--c)) top left / 10px 3px no-repeat, linear-gradient(var(--c), var(--c)) top left / 3px 10px no-repeat,
     linear-gradient(var(--c), var(--c)) top right / 10px 3px no-repeat, linear-gradient(var(--c), var(--c)) top right / 3px 10px no-repeat,
@@ -46,8 +60,31 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--cian); outl
     linear-gradient(var(--c), var(--c)) bottom right / 10px 3px no-repeat, linear-gradient(var(--c), var(--c)) bottom right / 3px 10px no-repeat;
   animation: parpadeo 0.8s steps(2) infinite; }
 @keyframes parpadeo { 50% { opacity: 0; } }
-/* Con muchos agentes, los que trabajan normal esconden su placa (se ve al pasar el puntero o al seleccionarlos). */
-.ancla.oculta > .placa { display: none; }
+/* Estilo suave: misma interfaz con tipografía limpia, bordes finos y esquinas redondeadas. */
+body.suave { --pixel: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; --vt: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
+body.suave .caja { border: 1px solid rgba(150, 175, 210, 0.25); border-radius: 12px; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45); background: rgba(13, 20, 33, 0.93); overflow: hidden; }
+body.suave button { font: 600 12px var(--pixel); border-radius: 7px; border-width: 1px; box-shadow: none; }
+body.suave button:active { transform: none; }
+body.suave #cabecera h1 { font: 700 18px var(--pixel); letter-spacing: 0.02em; text-shadow: none; }
+body.suave .insignia { font: 600 11px var(--pixel); border-radius: 999px; border-width: 1px; padding: 4px 10px; }
+body.suave #dialogo .barra { border-bottom: 1px solid #1b3c6e; }
+body.suave #dialogo .barra span { font: 600 12px var(--pixel); }
+body.suave #dialogo .barra button { font: 700 11px var(--pixel); border-radius: 4px; border: 1px solid #fff; }
+body.suave #chat { font: 14px/1.4 var(--vt); }
+body.suave #dialogo input { font: 14px var(--vt); border-radius: 6px; border-width: 1px; padding: 6px 9px; }
+body.suave #tablero h2, body.suave .titulo-px { font: 700 12px var(--pixel); letter-spacing: 0.06em; }
+body.suave #tablero dl { font: 13px/1.3 var(--pixel); }
+body.suave #tablero dd { font-family: "Cascadia Mono", Consolas, monospace; font-weight: 600; }
+body.suave #eventos { font: 13px/1.6 var(--pixel); }
+body.suave #eventos time { font-family: "Cascadia Mono", Consolas, monospace; font-size: 12px; }
+body.suave #ficha h2 { font: 700 15px var(--pixel); }
+body.suave #ficha .cuerpo, body.suave #ficha .sub { font-size: 14px; }
+body.suave .barra-px { border-radius: 4px; border-width: 1px; }
+body.suave .cartel { font: 600 11px var(--pixel); letter-spacing: 0.04em; border-radius: 6px; border-width: 1px; background: rgba(32, 42, 58, 0.9); }
+body.suave #ayuda { font: 11px/1.6 var(--pixel); }
+body.suave #tip { font-size: 13px; line-height: 1.45; }
+body.suave .globo { font: 13px/1.35 var(--pixel); border-radius: 10px; border-width: 2px; }
+body.suave #debug { font-family: "Cascadia Mono", Consolas, monospace; font-size: 12px; }
 .globo { font: 18px/1 var(--vt); color: #10202a; background: #f4f7fb; border: 3px solid #10202a; padding: 6px 9px; max-width: 220px; white-space: normal; box-shadow: 3px 3px 0 #000; pointer-events: none; }
 .globo::after { content: ""; position: absolute; left: 22px; bottom: -11px; border: 8px solid transparent; border-top-color: #10202a; }
 .cartel { font: 8px/1.6 var(--pixel); color: #dfe8f2; background: #202a3a; border: 2px solid #6d7d96; padding: 4px 7px; text-align: center; pointer-events: none; }
@@ -59,7 +96,8 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--cian); outl
 .insignia.sim { border-color: var(--REUNION); color: var(--REUNION); }
 .insignia.vivo { border-color: var(--TRABAJANDO); color: var(--TRABAJANDO); }
 .insignia.error { border-color: var(--ESPERANDO); color: var(--ESPERANDO); }
-#volver { pointer-events: auto; color: var(--tinta); text-decoration: none; }
+#volver, #b-estilo { pointer-events: auto; color: var(--tinta); text-decoration: none; }
+#b-estilo { background: #0d1826; box-shadow: none; }
 #volver:hover { border-color: var(--cian); color: var(--cian); }
 #pausa { color: var(--REUNION); animation: parpadeo 1s steps(2) infinite; }
 
@@ -152,6 +190,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--cian); outl
   <h1>OFICINA DE AGENTES</h1>
   <span id="fuente" class="insignia">CONECTANDO…</span>
   <span id="pausa" class="insignia" hidden>PAUSA</span>
+  <button id="b-estilo" class="insignia" type="button" title="Alterna entre imagen suave y pixel-art">IMAGEN</button>
 </div>
 
 <section id="dialogo" class="caja" aria-label="Conversación">
@@ -256,6 +295,11 @@ const CONFIG = {
   velocidadCaminar: 2.4,        // casillas por segundo, constante
   velocidadTextoMs: 22,         // milisegundos por carácter en la ventana de diálogo
   grilla: { ancho: 30, largo: 22 },
+  // Vida de oficina: quien está operativo se toma pausas (café, agua, baño, impresora, conversar, estirarse).
+  pausas: { cadaSeg: [40, 140], maxFraccion: 0.25 },
+  // Nombres en MAYÚSCULAS se muestran cortos y en minúsculas; estas palabras se abrevian.
+  abreviaturas: { INTEGRACION: 'Int.', 'INTEGRACIÓN': 'Int.', ABASTECIMIENTO: 'Abast.', PRODUCCION: 'Prod.', 'PRODUCCIÓN': 'Prod.',
+    DOCUMENTAL: 'Doc.', RECAUDACION: 'Recaud.', 'RECAUDACIÓN': 'Recaud.' },
   // Agentes: tipo = banco de frases y tareas; puesto = id de cubículo, 'pizarra' o 'ceo'.
   agentes: [
     { id: 'ceo', nombre: 'CEO Javier', rol: 'Director general', tipo: 'ceo', ropa: '#22252e', pantalon: '#17191f', piel: '#c68642', pelo: '#111111', puesto: 'ceo', traje: true },
@@ -367,7 +411,8 @@ function aplicarEstado({ agentes = [], proyectos, tareasEnCola }, { parcial = fa
     if (!ag) {
       ag = { id: d.id, nombre: d.nombre || String(d.id), rol: d.rol || 'Agente', estado, tarea: d.tarea || '', proyecto: d.proyecto || '',
         progreso: Number(d.progreso) || 0, mensajes: [], ts: d.ts || ahora, desde: ahora,
-        apariencia: d.apariencia || null };          // colores, tipo y puesto opcionales que entrega la fuente
+        apariencia: d.apariencia || null,            // colores, tipo y puesto opcionales que entrega la fuente
+        detalle: d.detalle || null };                // datos extra de la fuente (Moni-D: error, latencia, inicio de la caída)
       modelo.agentes.set(d.id, ag);
       (d.mensajes || []).forEach(registrarMensaje);
       emitir('agente-nuevo', ag);
@@ -381,7 +426,7 @@ function aplicarEstado({ agentes = [], proyectos, tareasEnCola }, { parcial = fa
       emitir('estado', { ag, de });
     }
     Object.assign(ag, { nombre: d.nombre ?? ag.nombre, rol: d.rol ?? ag.rol, tarea: d.tarea ?? ag.tarea, proyecto: d.proyecto ?? ag.proyecto,
-      progreso: d.progreso != null ? Number(d.progreso) : ag.progreso, ts: d.ts || ahora });
+      progreso: d.progreso != null ? Number(d.progreso) : ag.progreso, ts: d.ts || ahora, detalle: d.detalle ?? ag.detalle });
   }
   if (!parcial) for (const id of [...modelo.agentes.keys()]) if (!vistos.has(id)) { modelo.agentes.delete(id); emitir('agente-fuera', id); }
   if (proyectos != null) modelo.proyectos = proyectos;
@@ -621,7 +666,7 @@ async function elegirFuente() {
 // ---------- adaptador Moni-D: cada servicio monitoreado es un empleado de la oficina ----------
 // Solo lectura. Usa la misma API que el dashboard y que la vista Vigilante:
 //   OK → TRABAJANDO (OPERATIVO) · latencia alta o fallo reciente → ESPERANDO (ADVERTENCIA)
-//   FAILURE → ERROR (CAÍDO) · recién recuperado → REPORTANDO (va donde el director a contarlo)
+//   FAILURE → ERROR (CAÍDO, se acuesta en la enfermería y Moni-D lo atiende) · recién recuperado → REPORTANDO (va donde el director a contarlo)
 //   pausado o sin pruebas recientes → INACTIVO (PAUSADO). El director es el propio Moni-D.
 function crearFuenteMoniD() {
   const api = CONFIG.moniD.api || `${location.protocol === 'https:' ? 'https:' : 'http:'}//${location.hostname || 'localhost'}:4000`;
@@ -669,13 +714,15 @@ function crearFuenteMoniD() {
     else if (n.lastStatus === 'FAILURE') estado = 'ERROR';
     else if ((recuperadoHasta.get(n.id) || 0) > Date.now()) estado = 'REPORTANDO';
     else if ((lat != null && lat > CONFIG.moniD.latenciaWarnMs) || recientes > 0) estado = 'ESPERANDO';
+    const abierto = incidentes.find((i) => i.node_id === n.id && !i.end_at);
     const h = Number(n.id) * 7;
     const area = n.area || 'SIN ÁREA';
     return {
       id: `n${n.id}`, nombre: n.name, rol: [n.area, n.groupName].filter(Boolean).join(' · ') || 'Servicio', estado,
       tarea: `${n.host}:${n.port}`, proyecto: area, progreso: metricas.get(n.id)?.uptimePct ?? 100, ts,
       apariencia: { tipo: 'servicio', ropa: ROPA_AREA[areas.indexOf(area) % ROPA_AREA.length], pantalon: '#2b3445', piel: PIELES[h % 4], pelo: PELOS[h % 5] },
-      detalle: { latencia: lat, error: falla?.error || null, fallaTs: falla ? Date.parse(falla.checked_at) : 0, pausado: !n.enabled, sinDatos, nodo: n.id }
+      detalle: { latencia: lat, error: falla?.error || null, fallaTs: falla ? Date.parse(falla.checked_at) : 0, pausado: !n.enabled, sinDatos, nodo: n.id,
+        caidoDesde: abierto ? Date.parse(abierto.start_at) : 0 }
     };
   }
   function director(servicios) {
@@ -692,11 +739,11 @@ function crearFuenteMoniD() {
     const d = a.detalle;
     if (a.estado === 'ERROR') {
       decir(a.id, DIRECTOR, `No respondo: ${d.error || 'sin respuesta'} (${a.tarea}).`);
-      decir(DIRECTOR, a.id, 'Abrí un incidente y avisé al equipo.', 1800);
+      decir(DIRECTOR, a.id, 'Abrí un incidente y avisé al equipo. Pasa a la enfermería: voy a revisarte.', 1800);
     } else if (a.estado === 'REPORTANDO') {
       const inc = incidentes.filter((i) => i.node_id === d.nodo).sort((x, y) => Date.parse(y.start_at) - Date.parse(x.start_at))[0];
       decir(a.id, DIRECTOR, `Director, volví a responder${inc?.duration_sec ? ` después de ${duracion(inc.duration_sec)} sin servicio` : ''}.`, 4500);
-      decir(DIRECTOR, a.id, 'Bien. Cierro el incidente y queda en el registro.', 8000);
+      decir(DIRECTOR, a.id, 'Bien. Te doy el alta y cierro el incidente; queda en el registro.', 8000);
     } else if (a.estado === 'ESPERANDO') {
       decir(a.id, DIRECTOR, d.latencia != null && d.latencia > CONFIG.moniD.latenciaWarnMs ? `Estoy lento: respondí en ${num(d.latencia)} ms.` : 'Fallé una prueba reciente; ahora respondo, pero vigílenme.');
     } else if (a.estado === 'INACTIVO') {
@@ -798,17 +845,23 @@ const W = CONFIG.grilla.ancho, L = CONFIG.grilla.largo;
 const mx = (gx) => gx - W / 2 + 0.5;          // casilla → mundo
 const mz = (gz) => gz - L / 2 + 0.5;
 
+// Estilo de imagen: 'suave' (resolución completa, bordes suavizados) o 'retro' (pixel-art).
+// Se elige con el botón de la cabecera (queda guardado) o con ?estilo=retro / ?pixel=3.
+const ESTILO = qs.has('pixel') ? 'retro'
+  : (qs.get('estilo') || localStorage.getItem('oficina-estilo') || 'suave') === 'retro' ? 'retro' : 'suave';
+document.body.classList.add(ESTILO);
 let renderer;
 try {
-  renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+  renderer = new THREE.WebGLRenderer({ antialias: ESTILO === 'suave', powerPreference: 'high-performance' });
 } catch (e) {
   $('aviso').textContent = 'ESTE NAVEGADOR NO TIENE WEBGL 2.';
   $('aviso').hidden = false;
   throw e;
 }
-renderer.setPixelRatio(1);                     // la resolución la decide el paso de pixelado
+renderer.setPixelRatio(1);
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.BasicShadowMap;   // sombras duras, sin suavizado
+// Retro: sombras duras de pixel-art. Suave: sombras filtradas.
+renderer.shadowMap.type = ESTILO === 'retro' ? THREE.BasicShadowMap : THREE.PCFShadowMap;
 $('escena').appendChild(renderer.domElement);
 
 const escena = new THREE.Scene();
@@ -838,11 +891,17 @@ function ajustarTamano() {
   const alto = Math.max(21, 38 / asp);          // la planta completa entra en pantallas anchas y angostas
   Object.assign(camara, { left: -alto * asp / 2, right: alto * asp / 2, top: alto / 2, bottom: -alto / 2, zoom });
   camara.updateProjectionMatrix();
+  // En suave se dibuja a la resolución real de la pantalla; en retro la resolución la decide el pixelado.
+  renderer.setPixelRatio(ESTILO === 'suave' ? Math.min(devicePixelRatio, 2) * calidadPixel : 1);
   renderer.setSize(innerWidth, innerHeight);
   composer.setSize(innerWidth, innerHeight);
   etiquetador.setSize(innerWidth, innerHeight);
 }
 addEventListener('resize', ajustarTamano);
+let calidadPixel = 1;           // baja sola si el equipo no da abasto (ver el loop)
+function renderizar() {
+  if (ESTILO === 'retro') composer.render(); else renderer.render(escena, camara);
+}
 
 escena.add(new THREE.HemisphereLight('#e8eeff', '#4a4258', 1.6));
 const sol = new THREE.DirectionalLight('#fff3dc', 2.4);
@@ -892,7 +951,9 @@ const enRango = (v, a, b) => v >= a && v <= b;
 const esPasillo = (x, z) => enRango(z, 9, 10) || enRango(x, 10, 11);
 function zona(x, z) {
   if (enRango(x, 0, 8) && enRango(z, 0, 7)) return 'sala';
-  if (enRango(x, 0, 8) && enRango(z, 12, 21)) return 'ceo';
+  if (enRango(x, 0, 8) && enRango(z, 12, 18)) return 'ceo';
+  if (enRango(x, 0, 8) && enRango(z, 19, 21)) return 'enfermeria';
+  if (enRango(x, 26, 29) && enRango(z, 4, 7)) return 'bano';
   if (esPasillo(x, z)) return 'pasillo';
   return 'piso';
 }
@@ -903,7 +964,8 @@ function construirPiso() {
   caja(W / 2 - 0.5, 0, L / 2 - 0.5, W, 0.02, L, C.junta);
   const im = new THREE.InstancedMesh(GEO_CAJA, new THREE.MeshLambertMaterial({ color: '#ffffff' }), W * L);
   const m = new THREE.Matrix4(), col = new THREE.Color();
-  const tonos = { sala: [C.salaPiso, C.salaPiso2], ceo: [C.alfombra, C.alfombra2], pasillo: [C.pasillo, C.pasillo2], piso: [C.piso, C.piso2] };
+  const tonos = { sala: [C.salaPiso, C.salaPiso2], ceo: [C.alfombra, C.alfombra2], pasillo: [C.pasillo, C.pasillo2], piso: [C.piso, C.piso2], bano: ['#dbe5ec', '#cdd9e2'],
+    enfermeria: ['#dcefe8', '#cfe5dd'] };
   let i = 0;
   for (let z = 0; z < L; z++) for (let x = 0; x < W; x++) {
     const zn = zona(x, z), continuo = zn === 'ceo';            // la alfombra va sin juntas
@@ -929,7 +991,11 @@ function construirMuros() {
   fila(8, 0, 8, [5]);           // sala de reuniones
   columna(9, 0, 8, []);
   fila(11, 0, 8, [6]);          // oficina del director
-  columna(9, 11, 21, [16]);
+  columna(9, 11, 21, [16, 21]);  // la puerta de abajo es la de la enfermería
+  // Enfermería: muro entre casillas (z 18|19) con puerta hacia la oficina del director en x = 7.
+  for (let x = 0; x <= 8; x++) if (x !== 7) {
+    caja(x, 0, 18.5, 1, alto, g, C.muro); caja(x, alto, 18.5, 1, 0.06, g + 0.02, C.muroTope); bloquearBorde(x, 18, x, 19);
+  }
 }
 
 function planta(x, z) {
@@ -1037,7 +1103,7 @@ function zonaHover(x0, z0, x1, z1, id) {
 
 // ---------- zonas ----------
 const puestos = new Map();       // id -> { asiento, error, monitores, marcador, ... }
-const lugares = { reunion: [], reporte: [], cafe: null, globo: null };
+const lugares = { reunion: [], reporte: [], cafe: [], agua: null, bano: [], impresora: null, descanso: [], sofa: [], camas: [], globo: null };
 const carteles = [];
 function cartel(texto, gx, y, gz) {
   const el = document.createElement('div');
@@ -1070,7 +1136,7 @@ function oficinaDirector() {
   for (let x = 1; x <= 4; x++) caja(x, 0, 12.2, 0.95, 1.5, 0.4, C.madera2);   // librero
   for (let x = 1; x <= 4; x++) for (const [y, col] of [[0.45, '#c0392b'], [0.95, '#2980b9']]) caja(x, y, 12.35, 0.8, 0.32, 0.12, col);
   for (let x = 1; x <= 4; x++) bloquear(x, 12);
-  planta(8, 21); planta(0, 21);
+  planta(8, 18);
   caja(7.5, 0.72, 11.17, 1.6, 0.42, 0.05, C.placa);                         // placa en el muro interior
   cartel('OFICINA DEL DIRECTOR GENERAL', 7.5, 1.95, 11.2);
   puestos.set('ceo', { id: 'ceo', tipo: 'ceo', asiento: { x: 1, z: 16, dx: 1, dz: 0 }, error: { x: 1, z: 17, dx: 1, dz: 0 },
@@ -1121,10 +1187,103 @@ function zonaPizarra() {
   caja(17, 0, 0, 0.5, 1.2, 0.5, '#8fb7d8'); caja(17, 1.2, 0, 0.32, 0.36, 0.32, '#cfe8ff'); bloquear(17, 0);   // dispensador de agua
   planta(12, 0); planta(19, 7);
   cartel('CAFÉ', 18.5, 2.3, 0);
+  // Impresora junto al pasillo.
+  caja(19, 0, 4, 0.8, 0.75, 0.65, '#d9dde3'); caja(19, 0.75, 4, 0.7, 0.12, 0.55, '#bfc5cd');
+  caja(19, 0.87, 3.9, 0.4, 0.02, 0.3, '#ffffff'); caja(18.72, 0.6, 4, 0.02, 0.05, 0.1, '#39ff88');
+  bloquear(19, 4);
+  lugares.impresora = { x: 18, z: 4, dx: 1, dz: 0 };
+  lugares.agua = { x: 17, z: 1, dx: 0, dz: -1 };
+  lugares.descanso = [{ x: 15, z: 5, dx: 0, dz: -1 }, { x: 16, z: 5, dx: 0, dz: -1 }];
   puestos.set('pizarra', { id: 'pizarra', tipo: 'pizarra', presentar: { x: 14, z: 2, dx: 0, dz: 1 }, error: { x: 14, z: 3, dx: 0, dz: 1 },
     monitores: [], marcador: marcadorEsquinas(13.5, 1.5, 16.5, 3.5) });
   zonaHover(13.5, 1.5, 16.5, 3.5, 'pizarra');
-  lugares.cafe = { x: 18, z: 1, dx: 0, dz: -1 };
+  lugares.cafe = [{ x: 18, z: 1, dx: 0, dz: -1 }, { x: 19, z: 1, dx: 0, dz: -1 }];
+}
+
+// Baños (dos cubículos) y sofá de descanso, en el sector del archivo.
+function banosYDescanso() {
+  const alto = 1.25, g = 0.28;
+  for (let x = 26; x <= 29; x++) { caja(x, 0, 3, 1, alto, g, C.muro); caja(x, alto, 3, 1, 0.06, g + 0.02, C.muroTope); bloquear(x, 3); }
+  for (let z = 3; z <= 7; z++) if (z !== 5) { caja(25, 0, z, g, alto, 1, C.muro); caja(25, alto, z, g + 0.02, 0.06, 1, C.muroTope); bloquear(25, z); }
+  for (const x of [27, 29]) {
+    caja(x, 0, 4.05, 0.42, 0.4, 0.5, '#f4f6f8'); caja(x, 0.4, 4.08, 0.44, 0.04, 0.46, '#e2e7ec');
+    caja(x, 0, 3.72, 0.46, 0.75, 0.16, '#f4f6f8');
+  }
+  for (const xm of [26.5, 27.5, 28.5]) {
+    caja(xm, 0, 4.5, 0.08, 1.3, 2, '#9fb3c8');
+    for (const z of [4, 5]) bloquearBorde(Math.floor(xm), z, Math.ceil(xm), z);
+  }
+  caja(29, 0, 6.5, 0.7, 0.8, 1.6, '#d7dee5'); caja(29, 0.8, 6.5, 0.4, 0.06, 1.2, '#9fc4dc');     // lavamanos
+  bloquear(29, 6); bloquear(29, 7);
+  lugares.bano = [{ x: 27, z: 4, dx: 0, dz: 1 }, { x: 29, z: 4, dx: 0, dz: 1 }];
+  cartel('BAÑOS', 27.5, 2.2, 3);
+  // Sofá y mesa de centro.
+  caja(21.5, 0, 6.05, 1.9, 0.42, 0.8, '#4f6aa3'); caja(21.5, 0.42, 5.72, 1.9, 0.5, 0.2, '#445d93');
+  caja(20.6, 0.42, 6.05, 0.15, 0.22, 0.8, '#445d93'); caja(22.4, 0.42, 6.05, 0.15, 0.22, 0.8, '#445d93');
+  bloquear(21, 6); bloquear(22, 6);
+  caja(21.5, 0, 7.3, 1.2, 0.35, 0.5, C.madera); caja(21.3, 0.35, 7.3, 0.3, 0.02, 0.22, '#e8c547');
+  bloquear(21, 7); bloquear(22, 7);
+  lugares.sofa = [{ x: 21, z: 6, dx: 0, dz: 1 }, { x: 22, z: 6, dx: 0, dz: 1 }];
+  planta(23, 7);
+  cartel('DESCANSO', 21.5, 1.3, 6.2);
+}
+
+// ---------- enfermería: los servicios caídos se acuestan aquí y el director los atiende ----------
+function texturaEcg() {
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 32;
+  const g = c.getContext('2d');
+  g.fillStyle = '#071219'; g.fillRect(0, 0, 128, 32);
+  g.strokeStyle = '#ffffff'; g.lineWidth = 2; g.lineJoin = 'round';
+  g.beginPath(); g.moveTo(0, 20);
+  for (const x0 of [0, 64]) for (const [x, y] of [[8, 20], [11, 17], [14, 20], [19, 20], [21, 24], [24, 4], [27, 28], [29, 20], [37, 20], [42, 15], [47, 20], [64, 20]]) g.lineTo(x0 + x, y);
+  g.stroke();
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = THREE.RepeatWrapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  if (ESTILO === 'retro') t.magFilter = t.minFilter = THREE.NearestFilter;
+  return t;
+}
+const TEX_ECG = texturaEcg();
+const MAT_MANTA = '#6fa8d6';
+// Camilla en la columna x (casillas z 19–20, cabecera contra el muro): el paciente llega a (x, 20)
+// y se acuesta con la cabeza hacia el muro; el director lo atiende desde (x - 1, 20).
+function camilla(x) {
+  const zc = 19.5;
+  for (const [dx, dz] of [[-0.36, -0.82], [0.36, -0.82], [-0.36, 0.82], [0.36, 0.82]]) caja(x + dx, 0, zc + dz, 0.06, 0.38, 0.06, '#8d97a3');
+  caja(x, 0.34, zc, 0.86, 0.08, 1.84, '#b9c3cd');
+  caja(x, 0.42, zc, 0.8, 0.14, 1.78, '#f2f6f9');                              // colchón (arriba en 0,56)
+  caja(x, 0.56, 18.95, 0.58, 0.09, 0.34, '#ffffff');                           // almohada
+  caja(x, 0.2, 18.68, 0.86, 0.6, 0.06, '#8d97a3');                             // cabecera
+  bloquear(x, 19); bloquear(x, 20);
+  // Suero a la izquierda de la cabecera y monitor de signos vitales en el muro, a la derecha.
+  caja(x - 0.5, 0, 18.85, 0.22, 0.03, 0.22, '#8d97a3'); caja(x - 0.5, 0, 18.85, 0.035, 1.45, 0.035, '#c9d1d9');
+  caja(x - 0.5, 1.1, 18.85, 0.14, 0.24, 0.07, '#d6ecff');
+  caja(x + 0.5, 0.8, 18.7, 0.46, 0.36, 0.07, '#2a2f38');
+  const tex = TEX_ECG.clone();
+  tex.repeat.set(0.5, 1);
+  tex.offset.x = Math.random();
+  const pantalla = new THREE.Mesh(GEO_PANTALLA, new THREE.MeshBasicMaterial({ color: '#0b1118' }));
+  pantalla.scale.set(0.38, 0.27, 1);
+  pantalla.position.set(mx(x + 0.5), 0.98, mz(18.7) + 0.04);
+  escena.add(pantalla);
+  // Manta: doblada a los pies si la camilla está libre, extendida sobre el paciente si no.
+  const doblada = new THREE.Mesh(GEO_CAJA, mat(MAT_MANTA));
+  doblada.scale.set(0.8, 0.07, 0.42); doblada.position.set(mx(x), 0.595, mz(20.15));
+  const manta = new THREE.Mesh(GEO_CAJA, mat(MAT_MANTA));
+  manta.scale.set(0.84, 0.3, 0.82); manta.position.set(mx(x), 0.71, mz(19.96));
+  for (const m of [doblada, manta]) { m.castShadow = m.receiveShadow = true; escena.add(m); }
+  manta.visible = false;
+  lugares.camas.push({ x, z: 20, dx: 0, dz: 1, atender: { x: x - 1, z: 20, dx: 1, dz: -0.8 }, pantalla, tex, manta, doblada, encendida: false });
+}
+function enfermeria() {
+  for (const x of [2, 4, 6, 8]) camilla(x);
+  // Botiquín con cruz roja en la esquina y una planta.
+  caja(0, 0, 19, 0.6, 1.15, 0.7, '#eef2f5');
+  caja(0.31, 0.75, 19, 0.02, 0.07, 0.26, '#e0303a'); caja(0.31, 0.655, 19, 0.02, 0.26, 0.07, '#e0303a');
+  bloquear(0, 19);
+  planta(0, 21);
+  cartel('ENFERMERÍA', -0.35, 2.15, 20);          // en el muro del fondo: no choca con las credenciales de los pacientes
 }
 
 const leds = [];
@@ -1141,7 +1300,7 @@ function archivo() {
     for (let k = 0; k < 6; k++) leds.push(new THREE.Vector3(mx(x) - 0.3 + (k % 3) * 0.08, 0.27 + k * 0.3, mz(0.05) + 0.44));
     bloquear(x, 0);
   }
-  planta(29, 7);
+  banosYDescanso();
   cartel('ARCHIVO · SERVIDORES', 25, 2.6, 0);
 }
 let mallaLeds = null;
@@ -1220,6 +1379,7 @@ function construirOficina(nPuestos = CONFIG.cubiculos.length) {
   construirPiso();
   construirMuros();
   oficinaDirector();
+  enfermeria();
   salaReuniones();
   zonaPizarra();
   archivo();
@@ -1342,12 +1502,54 @@ const POSES = {
     const tiembla = REDUCIR ? 0 : Math.sin(t * 22) * 0.04;
     p.bI.rotation.set(-2.75, 0, 0.45 + tiembla); p.bD.rotation.set(-2.75, 0, -0.45 - tiembla);   // manos a la cabeza
     if (!REDUCIR) p.cuerpo.position.x = Math.sin(t * 18) * 0.015;
+  },
+  // Pausas de oficina
+  estirarse(p, t, ag) {
+    POSES.depie(p, t, ag);
+    const s = REDUCIR ? 0.5 : 0.5 + 0.5 * Math.sin(t * 1.6 + ag.fase);
+    p.bI.rotation.set(-2.6 - s * 0.4, 0, 0.2); p.bD.rotation.set(-2.6 - s * 0.4, 0, -0.2);
+    p.torso.rotation.z = REDUCIR ? 0 : Math.sin(t * 0.8 + ag.fase) * 0.12;
+  },
+  conversando(p, t, ag) {
+    POSES.depie(p, t, ag);
+    if (REDUCIR) return;
+    p.bD.rotation.set(-0.6 + Math.sin(t * 3.2 + ag.fase) * 0.35, 0, 0.15);
+    p.bI.rotation.set(-0.2 + Math.sin(t * 2.1) * 0.15, 0, -0.1);
+    p.cabeza.rotation.x = Math.sin(t * 2.4 + ag.fase) * 0.08;
+  },
+  imprimiendo(p, t, ag) {
+    POSES.depie(p, t, ag);
+    p.bD.rotation.set(-1.1 + (REDUCIR ? 0 : Math.sin(t * 2) * 0.15), 0, 0.1);
+    p.cabeza.rotation.x = 0.25;
+  },
+  // Enfermería
+  acostado(p, t, ag) {
+    // Boca arriba: el cuerpo gira sobre los pies y la cabeza queda en la almohada (hacia atrás del agente).
+    p.cuerpo.rotation.x = -Math.PI / 2;
+    p.cuerpo.position.set(0, 0.7 + (REDUCIR ? 0 : Math.sin(t * 1.4 + ag.fase) * 0.008), -0.1);
+    for (const q of [p.pI, p.pD]) { q.muslo.rotation.x = 0; q.rodilla.rotation.x = 0; }
+    p.bI.rotation.set(0, 0, -0.1); p.bD.rotation.set(0, 0, 0.1);
+  },
+  atendiendo(p, t, ag) {
+    POSES.depie(p, t, ag);
+    p.bI.rotation.set(-1.05, 0, 0.12);                        // sostiene la planilla
+    const k = REDUCIR ? 0 : 1;
+    if (REDUCIR || (t * 0.25 + ag.fase) % 2 < 1) {             // examina al paciente…
+      p.bD.rotation.set(-1.2 + Math.sin(t * 2.4) * 0.12 * k, 0, 0.25);
+      p.cabeza.rotation.set(0.35, 0.3, 0);
+    } else {                                                   // …y anota en la planilla
+      p.bD.rotation.set(-1.0 + Math.sin(t * 9) * 0.05 * k, 0, -0.35);
+      p.cabeza.rotation.set(0.45, -0.1, 0);
+    }
   }
 };
 function reiniciarPose(p) {
   p.cabeza.rotation.set(0, 0, 0);
   p.torso.scale.y = 1;
+  p.torso.rotation.z = 0;
   p.cuerpo.position.x = 0;
+  p.cuerpo.position.z = 0;
+  p.cuerpo.rotation.x = 0;
 }
 
 // =====================================================================
@@ -1440,23 +1642,42 @@ function puestoDe(def) {
   return puestos.get(libres[0] || escritorios[rondaPuesto++ % escritorios.length]);
 }
 
+// Nombre visible: los nombres en MAYÚSCULAS (como los de Moni-D) se acortan y pasan a minúsculas.
+// "MOTOR DE INTEGRACION RAYEN" → "Motor Int. Rayen"; siglas, números y códigos con guion se mantienen.
+function nombreCorto(nombre) {
+  const s = String(nombre || '').trim();
+  if (/[a-záéíóúñ]/.test(s)) return s;
+  const salida = [];
+  for (const p of s.split(/\s+/)) {
+    const up = p.toUpperCase();
+    if (['DE', 'DEL', 'LA', 'EL', 'LOS', 'LAS', 'Y'].includes(up) && salida.length) continue;
+    if (CONFIG.abreviaturas[up]) salida.push(CONFIG.abreviaturas[up]);
+    else if (/\d|-|^\(/.test(p) || /^[A-ZÁÉÍÓÚÑ]{2,4}$/.test(p)) salida.push(p);
+    else salida.push(p.charAt(0) + p.slice(1).toLowerCase());
+  }
+  return salida.join(' ');
+}
+
 function crearVisual(ag) {
   const def = definicionDe(ag);
   const p = crearPersonaje(def);
   const puesto = puestoDe(def);
+  // Credencial: punto de color, nombre corto y, si hay algo que contar, el estado o la pausa.
   const el = document.createElement('div');
   el.className = 'ancla';
-  el.innerHTML = `<div class="placa"><div class="nom">${esc(ag.nombre).toUpperCase()}<span class="rol">${esc(ag.rol).toUpperCase()}</span></div><div class="est"></div></div>`;
+  el.innerHTML = '<div class="tag"><i class="punto"></i><span class="n"></span><span class="act"></span><b class="e"></b></div>';
   const placa = new CSS2DObject(el);
-  placa.position.set(0, 1.32, 0);
+  placa.position.set(0, 1.3, 0);
   p.raiz.add(placa);
   const hit = new THREE.Mesh(GEO_HIT, MAT_HIT);
   hit.position.y = 0.68;
   hit.userData = { tipo: 'agente', id: ag.id };
   p.raiz.add(hit);
-  const v = { id: ag.id, def, p, puesto, placa, el, hit, x: 0, z: 0, ruta: [], destino: null, caminando: false, yaw: 0, yawObj: 0,
-    paso: 0, fase: Math.random() * 10, exc: crearExclamacion(def.tipo === 'ceo' ? '#ffb02e' : CONFIG.estados.ERROR.color),
-    reserva: null, espera: 0, llegada: performance.now(), enCafe: false, estadoVisto: null };
+  const v = { id: ag.id, def, p, puesto, placa, el, tag: el.firstChild, tagW: 0, tagH: 0, hit, x: 0, z: 0, ruta: [], destino: null,
+    caminando: false, yaw: 0, yawObj: 0, paso: 0, fase: Math.random() * 10,
+    exc: crearExclamacion(def.tipo === 'ceo' ? '#ffb02e' : CONFIG.estados.ERROR.color),
+    reserva: null, espera: 0, llegada: performance.now(), actividad: null, proximaPausa: 0, burbuja: null,
+    atencion: null, atendidoEn: 0, bata: false, planilla: null };
   visuales.set(ag.id, v);
   const o = objetivo(v, modelo.agentes.get(ag.id));
   v.x = o.x; v.z = o.z; v.destino = o; v.yaw = v.yawObj = Math.atan2(o.dx, o.dz);
@@ -1468,6 +1689,7 @@ function quitarVisual(id) {
   if (!v) return;
   liberar(v);
   v.placa.element.remove();
+  if (v.burbuja) v.burbuja.element.remove();
   escena.remove(v.p.raiz, v.exc);
   visuales.delete(id);
 }
@@ -1475,7 +1697,7 @@ function quitarVisual(id) {
 const clave = (l) => `${l.x},${l.z}`;
 function liberar(v) { if (v.reserva) { reservas.delete(v.reserva); v.reserva = null; } }
 function reservar(v, lista) {
-  const libre = lista.find((l) => !reservas.has(clave(l)) || reservas.get(clave(l)) === v.id);
+  const libre = (lista || []).filter(Boolean).find((l) => !reservas.has(clave(l)) || reservas.get(clave(l)) === v.id);
   if (!libre) return null;
   liberar(v);
   v.reserva = clave(libre);
@@ -1483,6 +1705,10 @@ function reservar(v, lista) {
   return libre;
 }
 const conPose = (l, pose) => ({ x: l.x, z: l.z, dx: l.dx, dz: l.dz, pose });
+// Enfermería: cama reservada por un agente y el director (que atiende a los caídos).
+const camaDe = (v) => (v.reserva ? lugares.camas.find((c) => clave(c) === v.reserva) : null);
+const directorVisual = () => [...visuales.values()].find((u) => u.def.tipo === 'ceo');
+const DIRECTOR_DISPONIBLE = ['TRABAJANDO', 'ESPERANDO', 'REPORTANDO'];
 function puestoPropio(v, pose) {
   const pu = v.puesto;
   if (pu.tipo === 'pizarra') return conPose(pu.presentar, pose === 'tecleando' ? 'presentando' : 'depie');
@@ -1496,11 +1722,29 @@ function casillaAlAzar() {
 // Dónde debe estar y qué pose tiene un agente según su estado.
 function objetivo(v, ag) {
   const est = ag?.estado || 'INACTIVO';
-  if (est !== 'INACTIVO') v.enCafe = false;
+  // Un cambio de estado corta cualquier pausa: quien se cae o queda en advertencia vuelve a su puesto.
+  if (est !== 'TRABAJANDO' && v.actividad) terminarActividad(v, false);
+  // El director, mientras haya caídos en la enfermería, está allá atendiéndolos.
+  if (v.atencion) {
+    if (DIRECTOR_DISPONIBLE.includes(est)) return v.atencion.lugar;
+    v.atencion = null;
+  }
   switch (est) {
-    case 'TRABAJANDO': liberar(v); return puestoPropio(v, 'tecleando');
+    case 'TRABAJANDO':
+      if (v.actividad) return v.destino;
+      liberar(v);
+      return puestoPropio(v, 'tecleando');
     case 'ESPERANDO': liberar(v); return puestoPropio(v, 'quieto');
-    case 'ERROR': liberar(v); return conPose(v.puesto.error, 'error');
+    case 'ERROR': {
+      // El caído se va a acostar a la enfermería; si no hay camilla libre espera en su puesto
+      // (gestionarEnfermeria lo manda apenas se libere una).
+      if (v.def.tipo !== 'ceo') {
+        const c = camaDe(v) || reservar(v, lugares.camas);
+        if (c) return conPose(c, 'acostado');
+      }
+      liberar(v);
+      return conPose(v.puesto.error, 'error');
+    }
     case 'REUNION': {
       const l = reservar(v, lugares.reunion);
       return l ? conPose(l, 'reunion') : casillaAlAzar();
@@ -1511,11 +1755,12 @@ function objetivo(v, ag) {
       return l ? conPose(l, 'reportando') : casillaAlAzar();
     }
     default: {
-      // Inactivo: primero un café y después deambula por la oficina.
-      v.espera = azar(5000, 9000);         // cuánto se queda al llegar
-      if (!v.enCafe && !reservas.has(clave(lugares.cafe))) { v.enCafe = true; return conPose(reservar(v, [lugares.cafe]), 'cafe'); }
-      liberar(v);
-      v.enCafe = true;
+      // Inactivo o pausado: se sienta en el sofá, va por un café o da una vuelta.
+      v.espera = azar(12000, 25000);
+      const opciones = [() => { const l = reservar(v, lugares.sofa); return l && conPose(l, 'quieto'); },
+        () => { const l = reservar(v, lugares.cafe); return l && conPose(l, 'cafe'); },
+        () => { liberar(v); return casillaAlAzar(); }];
+      for (const f of opciones.sort(() => Math.random() - 0.5)) { const o = f(); if (o) return o; }
       return casillaAlAzar();
     }
   }
@@ -1524,21 +1769,173 @@ function irA(v, o) {
   v.destino = o;
   const desde = { x: Math.round(v.x), z: Math.round(v.z) };
   const ruta = buscarRuta(desde.x, desde.z, o.x, o.z);
-  if (ruta === null) { v.x = o.x; v.z = o.z; v.ruta = []; v.llegada = performance.now(); return; }       // sin camino posible: aparece en su lugar
+  if (ruta === null) { v.x = o.x; v.z = o.z; v.ruta = []; v.llegada = performance.now(); return; }       // sin camino: aparece en su lugar
   // Si iba entre dos casillas, primero vuelve al centro de la más cercana.
   v.ruta = (Math.abs(v.x - desde.x) + Math.abs(v.z - desde.z) > 0.01 ? [desde] : []).concat(ruta);
 }
 function replanificar(v) {
   const ag = modelo.agentes.get(v.id);
   irA(v, objetivo(v, ag));
-  v.estadoVisto = ag?.estado;
+  pintarPlaca(v);
+}
+
+// ---------- pausas de oficina (solo para quien está operativo) ----------
+const FRASES_PASILLO = ['¿Almorzamos juntos?', '¿Viste el último incidente?', 'Te mando el ticket.', '¿Café más tarde?',
+  'Buen trabajo con el despliegue.', 'Hoy ando respondiendo rapidísimo.', '¿Revisaste los respaldos?', 'Ojo con la latencia en la tarde.'];
+const ACTIVIDADES = [
+  { tipo: 'cafe', peso: 3, texto: 'café', pose: 'cafe', seg: [8, 16], lugares: () => lugares.cafe },
+  { tipo: 'agua', peso: 2, texto: 'agua', pose: 'cafe', seg: [5, 9], lugares: () => [lugares.agua] },
+  { tipo: 'bano', peso: 2, texto: 'baño', pose: 'quieto', seg: [8, 14], lugares: () => lugares.bano },
+  { tipo: 'impresora', peso: 1, texto: 'impresora', pose: 'imprimiendo', seg: [5, 9], lugares: () => [lugares.impresora] },
+  { tipo: 'descanso', peso: 1, texto: 'descanso', pose: 'reunion', seg: [10, 18], lugares: () => lugares.descanso },
+  { tipo: 'colega', peso: 2, texto: 'conversando', pose: 'conversando', seg: [8, 14] },
+  { tipo: 'estirarse', peso: 1, texto: 'estirándose', pose: 'estirarse', seg: [4, 7] }
+];
+const enSuPuesto = (v) => !v.actividad && !v.ruta.length && modelo.agentes.get(v.id)?.estado === 'TRABAJANDO';
+function iniciarActividad(v) {
+  const bolsa = [];
+  for (const a of ACTIVIDADES) for (let i = 0; i < a.peso; i++) bolsa.push(a);
+  for (const a of bolsa.sort(() => Math.random() - 0.5)) {
+    let lugar = null, con = null;
+    if (a.tipo === 'colega') {
+      const otros = [...visuales.values()].filter((u) => u !== v && u.def.tipo !== 'ceo' && enSuPuesto(u) && !reservas.has(clave(u.puesto.error)));
+      con = elegir(otros);
+      if (con) lugar = reservar(v, [con.puesto.error]);
+    } else if (a.tipo === 'estirarse') lugar = reservar(v, [v.puesto.error]);
+    else lugar = reservar(v, a.lugares());
+    if (!lugar) continue;
+    v.actividad = { ...a, dur: azar(a.seg[0], a.seg[1]) * 1000, inicio: performance.now(), con: con?.id || null,
+      frase: elegir(FRASES_PASILLO) };
+    irA(v, conPose(lugar, a.pose));
+    pintarPlaca(v);
+    return true;
+  }
+  return false;
+}
+function terminarActividad(v, volver = true) {
+  liberar(v);
+  v.actividad = null;
+  if (v.burbuja) v.burbuja.visible = false;
+  if (volver) replanificar(v);
+}
+function planificarPausas(ahora) {
+  const trabajando = [...visuales.values()].filter((v) => v.def.tipo !== 'ceo' && modelo.agentes.get(v.id)?.estado === 'TRABAJANDO');
+  let fuera = trabajando.filter((v) => v.actividad).length;
+  const max = Math.max(1, Math.floor(trabajando.length * CONFIG.pausas.maxFraccion));
+  for (const v of trabajando) {
+    const a = v.actividad;
+    if (a) {
+      // Terminó cuando ya llegó y pasó el rato; si el colega se fue de su puesto, la conversación se corta.
+      const llego = !v.ruta.length && v.llegada >= a.inicio;
+      const colega = a.con && visuales.get(a.con);
+      const colegaSeFue = a.con && (!colega || !enSuPuesto(colega));
+      if ((llego && ahora - v.llegada > a.dur) || (colegaSeFue && llego)) terminarActividad(v);
+      continue;
+    }
+    if (!v.proximaPausa) v.proximaPausa = ahora + azar(5, CONFIG.pausas.cadaSeg[1]) * 1000;
+    if (ahora < v.proximaPausa || v.ruta.length || fuera >= max) continue;
+    if (iniciarActividad(v)) fuera++;
+    v.proximaPausa = ahora + azar(CONFIG.pausas.cadaSeg[0], CONFIG.pausas.cadaSeg[1]) * 1000;
+  }
+}
+
+// ---------- enfermería ----------
+function gestionarEnfermeria(ahora) {
+  if (!lugares.camas.length) return;
+  const estado = (v) => modelo.agentes.get(v.id)?.estado;
+  // Caídos que esperaban en su puesto porque no quedaban camillas: si se liberó una, pasan.
+  for (const v of visuales.values()) {
+    if (v.def.tipo === 'ceo' || estado(v) !== 'ERROR' || camaDe(v)) continue;
+    const c = reservar(v, lugares.camas);
+    if (!c) break;
+    irA(v, conPose(c, 'acostado'));
+    pintarPlaca(v);
+  }
+  const dir = directorVisual();
+  if (!dir) return;
+  const pacientes = [...visuales.values()].filter((v) => v !== dir && estado(v) === 'ERROR' && camaDe(v));
+  if (!pacientes.length || !DIRECTOR_DISPONIBLE.includes(estado(dir))) {
+    if (dir.atencion) { dir.atencion = null; replanificar(dir); }       // ya no queda nadie: vuelve a su oficina
+    return;
+  }
+  // Con un solo paciente se queda con él; con varios, rota cada 8–13 s.
+  const at = dir.atencion;
+  const actual = at && pacientes.find((p) => p.id === at.paciente);
+  if (actual) {
+    const llego = !dir.ruta.length && dir.llegada >= at.inicio;
+    if (pacientes.length === 1 || !llego || ahora - dir.llegada < at.dur) return;
+  }
+  const sig = pacientes.filter((p) => p !== actual).sort((a, b) => a.atendidoEn - b.atendidoEn)[0];
+  sig.atendidoEn = ahora;
+  dir.atencion = { paciente: sig.id, lugar: conPose(camaDe(sig).atender, 'atendiendo'), inicio: ahora, dur: azar(8, 13) * 1000 };
+  irA(dir, dir.atencion.lugar);
+  pintarPlaca(dir);
+}
+const acostadoEnCama = (v) => !!v && !v.ruta.length && !v.caminando && v.destino?.pose === 'acostado';
+const estaAtendido = (v) => { const d = directorVisual(); return !!d && d.atencion?.paciente === v.id && !d.ruta.length && acostadoEnCama(v); };
+// Mantas y monitores de signos vitales según quién está acostado.
+function actualizarEnfermeria(t, dt) {
+  for (const c of lugares.camas) {
+    const v = visuales.get(reservas.get(clave(c)));
+    const acostado = acostadoEnCama(v);
+    c.manta.visible = acostado;
+    c.doblada.visible = !acostado;
+    if (acostado !== c.encendida) {
+      c.encendida = acostado;
+      const m = c.pantalla.material;
+      m.map = acostado ? c.tex : null;
+      m.color.set(acostado ? '#ff5a66' : '#0b1118');
+      m.needsUpdate = true;
+    }
+    if (acostado && !REDUCIR) c.tex.offset.x += dt * 0.3;
+  }
+}
+// El director se pone bata y toma una planilla mientras atiende.
+function vestirBata(v, puesta) {
+  if (v.bata === puesta) return;
+  v.bata = puesta;
+  const m = mat(puesta ? '#f3f6f8' : v.def.ropa);
+  v.p.torso.children[0].material = m;
+  v.p.bI.children[0].material = m;
+  v.p.bD.children[0].material = m;
+  if (!v.planilla) {
+    v.planilla = new THREE.Group();
+    parte('#b98a4e', 0.17, 0.23, 0.02, 0, -0.4, 0.08, v.planilla);
+    parte('#ffffff', 0.13, 0.17, 0.01, 0, -0.41, 0.095, v.planilla);
+    v.p.bI.add(v.planilla);
+  }
+  v.planilla.visible = puesta;
+}
+// Lo que el director le dice al paciente: con datos reales si la fuente los trae.
+function fraseEnfermeria(dir, t) {
+  if (t % 9 > 5) return null;                                   // habla 5 s de cada 9
+  const pac = modelo.agentes.get(dir.atencion.paciente);
+  if (!pac) return null;
+  const d = pac.detalle || {};
+  const frases = [d.error ? `Diagnóstico: ${d.error.length > 48 ? d.error.slice(0, 46) + '…' : d.error}` : 'Veamos qué te pasó…',
+    fuente?.tipo === 'moni-d' && pac.tarea ? `Probando ${pac.tarea}…` : 'Reintentando la conexión…',
+    d.caidoDesde ? `Llevas ${duracion((Date.now() - d.caidoDesde) / 1000)} sin servicio.` : 'Signos vitales: sin respuesta todavía.',
+    'Tranquilo, el equipo ya está avisado.'];
+  return frases[Math.floor(t / 9) % frases.length];
+}
+// Texto para la ficha y el tooltip: pausa, enfermería o atención.
+function situacion(v) {
+  if (!v) return '';
+  if (v.actividad) return `en pausa: ${v.actividad.texto}`;
+  if (v.atencion) return `atendiendo a ${nombreCorto(modelo.agentes.get(v.atencion.paciente)?.nombre)}`;
+  if (modelo.agentes.get(v.id)?.estado === 'ERROR' && camaDe(v)) {
+    if (!acostadoEnCama(v)) return 'camino a la enfermería';
+    return estaAtendido(v) ? `en la enfermería, lo atiende ${nombreCorto(modelo.agentes.get(directorVisual().id)?.nombre)}` : 'en la enfermería';
+  }
+  return '';
 }
 
 function moverAgente(v, dt) {
   if (v.ruta.length) {
     const sig = v.ruta[0];
     const dx = sig.x - v.x, dz = sig.z - v.z, d = Math.hypot(dx, dz), avance = CONFIG.velocidadCaminar * dt;
-    if (d <= avance) { v.x = sig.x; v.z = sig.z; v.ruta.shift(); if (!v.ruta.length) v.llegada = performance.now(); } else { v.x += dx / d * avance; v.z += dz / d * avance; }
+    if (d <= avance) { v.x = sig.x; v.z = sig.z; v.ruta.shift(); if (!v.ruta.length) v.llegada = performance.now(); }
+    else { v.x += dx / d * avance; v.z += dz / d * avance; }
     if (d > 1e-4) v.yawObj = Math.atan2(dx, dz);
     v.paso += avance * 3;
     v.caminando = true;
@@ -1553,34 +1950,101 @@ function moverAgente(v, dt) {
 }
 function animarAgente(v, t) {
   reiniciarPose(v.p);
-  if (v.caminando) POSES.caminar(v.p, t, v);
-  else POSES[v.destino?.pose || 'depie'](v.p, t, v);
   const ag = modelo.agentes.get(v.id);
-  // "!" rojo sobre quien está en error; ámbar sobre el CEO si hay aprobaciones pendientes.
+  if (v.caminando) {
+    POSES.caminar(v.p, t, v);
+    if (ag?.estado === 'ERROR' && v.def.tipo !== 'ceo') v.p.bD.rotation.set(-2.75, 0, -0.45);   // camina con la mano en la cabeza
+  } else POSES[v.destino?.pose || 'depie'](v.p, t, v);
+  // Acostado: la credencial y la zona de hover van sobre el cuerpo, y mira al director si lo atiende.
+  const acostado = !v.caminando && v.destino?.pose === 'acostado';
+  v.placa.position.z = v.hit.position.z = acostado ? -0.55 : 0;
+  if (acostado && estaAtendido(v)) v.p.cabeza.rotation.y = -0.45;
+  if (v.def.tipo === 'ceo') vestirBata(v, !!v.atencion);
+  // Si un colega vino a conversar, gira la cabeza hacia él.
+  if (!v.caminando && v.destino?.pose === 'tecleando') {
+    const charla = [...visuales.values()].find((u) => u.actividad?.con === v.id && !u.ruta.length);
+    if (charla) v.p.cabeza.rotation.y = Math.max(-1.1, Math.min(1.1, ((Math.atan2(charla.x - v.x, charla.z - v.z) - v.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI));
+  }
+  // "!" rojo sobre quien está caído; ámbar sobre el director si hay advertencias o aprobaciones pendientes.
   const pendientes = v.def.tipo === 'ceo' && [...modelo.agentes.values()].some((a) => a.estado === 'ESPERANDO');
-  v.exc.visible = ag?.estado === 'ERROR' || pendientes;
-  // Va al costado de la cabeza (hacia la derecha de la pantalla) para que la placa no lo tape.
+  // En la camilla no lleva "!": ya lo dicen la credencial y el monitor de signos vitales.
+  v.exc.visible = (ag?.estado === 'ERROR' && !acostado) || pendientes;
+  // Va al costado de la cabeza (hacia la derecha de la pantalla) para que la credencial no lo tape.
   if (v.exc.visible) v.exc.position.set(mx(v.x) + 0.42, 1.2 + (REDUCIR ? 0 : Math.sin(t * 4) * 0.08), mz(v.z) - 0.42);
-  // Inactivo: cuando termina el café, sale a caminar; al llegar, elige otro rumbo.
+  // Burbuja: conversación de pasillo o lo que el director le dice al paciente.
+  const a = v.actividad;
+  const frase = a?.tipo === 'colega' && !v.ruta.length ? a.frase : v.atencion && !v.ruta.length ? fraseEnfermeria(v, t) : null;
+  const hablando = !!frase;
+  if (hablando && !v.burbuja) {
+    const el = document.createElement('div');
+    el.className = 'burbuja';
+    v.burbuja = new CSS2DObject(el);
+    v.burbuja.position.set(0, 1.75, 0);
+    v.p.raiz.add(v.burbuja);
+  }
+  if (v.burbuja) {
+    v.burbuja.visible = hablando;
+    if (hablando && v.burbuja.element.textContent !== frase) v.burbuja.element.textContent = frase;
+  }
+  // Inactivo: cuando se cansa del lugar, elige otro rumbo.
   if (ag?.estado === 'INACTIVO' && !v.ruta.length && performance.now() - v.llegada > v.espera) replanificar(v);
 }
+
+// Credencial: color del estado, nombre corto y la pausa o el estado si no está trabajando normal.
 function pintarPlaca(v) {
   const ag = modelo.agentes.get(v.id);
   if (!ag) return;
   const e = CONFIG.estados[ag.estado];
-  const est = v.el.querySelector('.est');
-  est.textContent = e.texto;
-  est.className = `est ${ag.estado}`;
-  est.style.color = e.color;
+  const tag = v.tag;
+  tag.style.setProperty('--c', e.color);
+  tag.className = `tag ${ag.estado}${ag.estado !== 'TRABAJANDO' ? ' alerta' : ''}${v.def.tipo === 'ceo' ? ' jefe' : ''}`;
+  tag.querySelector('.n').textContent = nombreCorto(ag.nombre);
+  tag.querySelector('.act').textContent = ag.estado === 'TRABAJANDO' && v.actividad ? `· ${v.actividad.texto}` : v.atencion ? '· atendiendo' : '';
+  tag.querySelector('.e').textContent = ag.estado !== 'TRABAJANDO' ? e.texto : '';
+  v.tagW = 0;                                   // se vuelve a medir en el próximo cuadro
+}
+
+// Reparto de credenciales sin encimarse: primero lo importante (seleccionado, problemas, director);
+// las demás se muestran solo si caben. Al acercar el zoom caben más y van apareciendo.
+const _pt = new THREE.Vector3();
+function ordenarEtiquetas() {
+  const items = [];
+  for (const v of visuales.values()) {
+    const ag = modelo.agentes.get(v.id);
+    if (!ag) continue;
+    if (!v.tagW) { v.tagW = v.tag.offsetWidth; v.tagH = v.tag.offsetHeight; }
+    if (!v.tagW) continue;
+    _pt.setFromMatrixPosition(v.placa.matrixWorld).project(camara);
+    const x = (_pt.x * 0.5 + 0.5) * innerWidth, y = (-_pt.y * 0.5 + 0.5) * innerHeight;
+    const foco = v.id === seleccionado || (hover?.tipo === 'agente' && hover.id === v.id);
+    const prioridad = foco ? 0 : ag.estado !== 'TRABAJANDO' ? 1 : v.def.tipo === 'ceo' ? 2 : 3;
+    items.push({ v, x, y, prioridad });
+  }
+  items.sort((a, b) => a.prioridad - b.prioridad || b.y - a.y);
+  const ocupados = [];
+  const choca = (r) => ocupados.some((q) => r.x0 < q.x1 && r.x1 > q.x0 && r.y0 < q.y1 && r.y1 > q.y0);
+  for (const it of items) {
+    const { v } = it, w = v.tagW, h = v.tagH;
+    let dy = 0, ok = false;
+    for (let intento = 0; intento < (it.prioridad <= 2 ? 4 : 1); intento++) {
+      const r = { x0: it.x - w / 2 - 4, x1: it.x + w / 2 + 4, y0: it.y - h - dy - 3, y1: it.y - dy + 3 };
+      if (!choca(r)) { ocupados.push(r); ok = true; break; }
+      dy += h + 3;                               // lo importante sube un escalón en vez de desaparecer
+    }
+    if (!ok && it.prioridad <= 1) { ok = true; dy = 0; }
+    v.tag.classList.toggle('oculta', !ok);
+    v.tag.style.transform = `translate(-50%, ${-dy}px)`;
+  }
 }
 
 // Monitores, marcadores y LEDs según el estado de cada dueño de puesto.
 function actualizarPuestos(t, dt) {
   const dueno = new Map();
-  for (const v of visuales.values()) if (!dueno.has(v.puesto.id)) dueno.set(v.puesto.id, modelo.agentes.get(v.id));
+  for (const v of visuales.values()) if (!dueno.has(v.puesto.id)) dueno.set(v.puesto.id, v);
   for (const [id, pu] of puestos) {
-    const est = dueno.get(id)?.estado;
-    const modo = !est ? 'apagado' : est === 'ERROR' ? 'error' : est === 'INACTIVO' ? 'apagado' : est === 'TRABAJANDO' ? 'codigo' : 'quieto';
+    const v = dueno.get(id), est = v && modelo.agentes.get(v.id)?.estado;
+    let modo = !est ? 'apagado' : est === 'ERROR' ? 'error' : est === 'INACTIVO' ? 'apagado' : est === 'TRABAJANDO' ? 'codigo' : 'quieto';
+    if (modo === 'codigo' && (v.actividad || v.ruta.length)) modo = 'quieto';      // fue a una pausa: la pantalla queda quieta
     for (const p of pu.monitores) {
       modoPantalla(p, modo === 'quieto' ? 'codigo' : modo);
       if (modo === 'codigo' && !REDUCIR) p.tex.offset.y -= p.vel * dt;
@@ -1602,8 +2066,7 @@ function actualizarGlobo() {
   if (!globo.visible) return;
   const ids = new Set(sentados.map((v) => v.id));
   const ult = [...modelo.mensajes].reverse().find((m) => ids.has(m.de) && ids.has(m.a));
-  const nombre = ult ? (modelo.agentes.get(ult.de)?.nombre || '').split(' ').slice(-1)[0] : '';
-  const texto = ult ? `${nombre}: ${ult.texto}` : '…';
+  const texto = ult ? `${nombreCorto(modelo.agentes.get(ult.de)?.nombre || '')}: ${ult.texto}` : '…';
   if (globoEl.textContent !== texto) globoEl.textContent = texto.length > 70 ? texto.slice(0, 68) + '…' : texto;
 }
 
@@ -1708,7 +2171,8 @@ function pintarFicha() {
   const e = CONFIG.estados[ag.estado];
   $('f-nombre').textContent = ag.nombre.toUpperCase();
   $('f-rol').textContent = ag.rol;
-  $('f-estado').innerHTML = `<span style="color:${e.color}">${e.texto}</span>`;
+  const sit = situacion(visuales.get(ag.id));
+  $('f-estado').innerHTML = `<span style="color:${e.color}">${e.texto}</span>${sit ? ` · ${esc(sit)}` : ''}`;
   $('f-tiempo').textContent = duracion((Date.now() - ag.desde) / 1000);
   $('f-tarea').textContent = ag.tarea || '—';
   $('f-proyecto').textContent = ag.proyecto || '—';
@@ -1798,7 +2262,6 @@ function buscarHover() {
   const objetos = [...[...visuales.values()].map((v) => v.hit), ...golpeablesPuesto];
   const h = raycaster.intersectObjects(objetos, false)[0];
   hover = h ? h.object.userData : null;
-  filtrarPlacas();
   lienzo.style.cursor = hover ? 'pointer' : arrastre.activo ? 'grabbing' : '';
   pintarTooltip();
 }
@@ -1811,7 +2274,8 @@ function pintarTooltip() {
   const lugar = hover.tipo === 'puesto' ? (hover.id === 'ceo' ? 'Oficina del director' : hover.id === 'pizarra' ? 'Zona pizarra'
     : hover.id.startsWith('cub') ? `Cubículo ${hover.id.slice(3)}` : `Puesto ${hover.id.slice(1)}`) : '';
   const tx = fuente?.textos?.ficha || {};
-  tip.innerHTML = ag ? `${lugar ? esc(lugar) + '<br>' : ''}<b>${esc(ag.nombre)}</b> · <span style="color:${CONFIG.estados[ag.estado].color}">${CONFIG.estados[ag.estado].texto}</span><br>
+  const sit = situacion(v), pausa = sit ? ` · ${esc(sit)}` : '';
+  tip.innerHTML = ag ? `${lugar ? esc(lugar) + '<br>' : ''}<b>${esc(ag.nombre)}</b> · <span style="color:${CONFIG.estados[ag.estado].color}">${CONFIG.estados[ag.estado].texto}</span>${pausa}<br>
     ${tx.tarea || 'Tarea'}: ${esc(ag.tarea || '—')}<br>${tx.progreso || 'Progreso'}: ${new Intl.NumberFormat('es-CL', { maximumFractionDigits: 2 }).format(ag.progreso || 0)} %`
     : `${esc(lugar)}<br>Sin asignar`;
   tip.hidden = false;
@@ -1885,15 +2349,17 @@ function cuadro(ahora) {
     t += dt;
     for (const v of visuales.values()) { moverAgente(v, dt); animarAgente(v, t); }
     actualizarPuestos(t, dt);
+    actualizarEnfermeria(t, dt);
     if (ahora - ultimoLed > 220 && !REDUCIR) { ultimoLed = ahora; parpadearLeds(); }
+    if (ahora - ultimaPausa > 1000) { ultimaPausa = ahora; planificarPausas(ahora); gestionarEnfermeria(ahora); }
   }
   buscarHover();
   if (hover && hover.tipo === 'agente') pintarTooltip();
-  composer.render();
+  renderizar();
   etiquetador.render(escena, camara);
+  ordenarEtiquetas();
   if (ahora - ultimoHud > 400) {
     ultimoHud = ahora;
-    filtrarPlacas();
     actualizarGlobo();
     pintarTablero();
     pintarRegistro();
@@ -1904,20 +2370,26 @@ function cuadro(ahora) {
   if (ahora - ultimoFps > 1000) {
     fps = Math.round(cuadros * 1000 / (ahora - ultimoFps));
     cuadros = 0; ultimoFps = ahora;
-    if (DEBUG) $('debug').textContent = `${fps} fps · ${renderer.info.render.calls} dibujos · ${visuales.size} agentes · píxel ${CONFIG.pixelSize}`;
+    // Estilo suave en un equipo sin GPU: si no se sostienen 24 fps, baja la resolución (hasta 0,6×).
+    if (ESTILO === 'suave' && !document.hidden && ahora > 6000) {
+      bajos = fps < 24 ? bajos + 1 : 0;
+      if (bajos >= 3 && calidadPixel > 0.6) { bajos = 0; calidadPixel = Math.max(0.6, calidadPixel - 0.2); ajustarTamano(); }
+    }
+    if (DEBUG) $('debug').textContent = `${fps} fps · ${renderer.info.render.calls} dibujos · ${visuales.size} agentes · ${ESTILO}${ESTILO === 'retro' ? ` píxel ${CONFIG.pixelSize}` : ` resolución ${calidadPixel.toFixed(1)}×`}`;
   }
 }
+let ultimaPausa = 0, bajos = 0;
 
-// Rótulos selectivos: con más de 10 agentes solo se ven fijas las placas del director y de quien no está
-// trabajando normal; las demás aparecen al pasar el puntero o al seleccionar al agente.
-function filtrarPlacas() {
-  const muchos = visuales.size > 10;
-  for (const v of visuales.values()) {
-    const ag = modelo.agentes.get(v.id);
-    const visible = !muchos || v.def.tipo === 'ceo' || ag?.estado !== 'TRABAJANDO' || v.id === seleccionado || (hover?.tipo === 'agente' && hover.id === v.id);
-    v.el.classList.toggle('oculta', !visible);
-  }
-}
+// Botón de estilo: alterna entre imagen suave y pixel-art, y lo recuerda.
+$('b-estilo').textContent = ESTILO === 'suave' ? 'IMAGEN: SUAVE' : 'IMAGEN: RETRO';
+$('b-estilo').addEventListener('click', () => {
+  const otro = ESTILO === 'suave' ? 'retro' : 'suave';
+  localStorage.setItem('oficina-estilo', otro);
+  const u = new URL(location.href);
+  u.searchParams.delete('pixel');
+  u.searchParams.set('estilo', otro);
+  location.href = u.toString();
+});
 
 // Textos y colores propios de la fuente (con Moni-D: OPERATIVO, CAÍDO, ADVERTENCIA…).
 function aplicarTextos(tx) {
